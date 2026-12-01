@@ -37,9 +37,11 @@ def flow(native: NativeRepair) -> VersionFixFlow:
     return result
 
 
-async def setup_native_repair(native: NativeRepair) -> VersionRepairs:
+async def setup_native_repair(
+    native: NativeRepair, *, managed: bool = True
+) -> VersionRepairs:
     """Load the real repair manager and its integration-platform boundary."""
-    repairs = native.repairs()
+    repairs = native.repairs(managed=managed)
     repairs.async_report(ReleaseVersion.parse(native.app))
 
     async def create(
@@ -56,6 +58,35 @@ async def setup_native_repair(native: NativeRepair) -> VersionRepairs:
     assert await async_setup_component(native.hass, "example", {})
     assert await async_setup_component(native.hass, "repairs", {})
     return repairs
+
+
+async def test_external_backend_is_rechecked_after_its_deployment_updates(
+    native: NativeRepair, hass_client: ClientSessionGenerator
+) -> None:
+    native.supervised = False
+    native.app = "0.8.0"
+    native.staged = native.latest = "0.9.0"
+    native.states()
+    repairs = await setup_native_repair(native, managed=False)
+    registry = ir.async_get(native.hass)
+    client = await hass_client()
+    response = await client.post(
+        "/api/repairs/issues/fix",
+        json={"handler": "example", "issue_id": repairs.issue_id},
+    )
+    retry = await response.json()
+    assert response.status == 200
+    assert retry["type"] == "form" and retry["step_id"] == "retry"
+    assert retry["errors"] == {"base": "external_app_update_required"}
+    assert registry.async_get_issue("example", repairs.issue_id)
+    assert native.events == []
+
+    native.app = "0.9.0"
+    response = await client.post(f"/api/repairs/issues/fix/{retry['flow_id']}", json={})
+    assert response.status == 200
+    assert (await response.json())["type"] == "create_entry"
+    assert registry.async_get_issue("example", repairs.issue_id) is None
+    assert native.events == []
 
 
 @pytest.mark.parametrize(

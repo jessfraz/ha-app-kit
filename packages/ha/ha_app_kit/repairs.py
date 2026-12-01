@@ -124,6 +124,7 @@ class _Snapshot:
     staged: ReleaseVersion
     app_latest: ReleaseVersion | None
     companion_latest: ReleaseVersion
+    app_managed: bool
     app_entity: str | None
     companion_entity: str
 
@@ -135,6 +136,7 @@ class _Snapshot:
             loaded=loaded,
             staged=self.staged,
             app_latest=self.app_latest,
+            app_managed=self.app_managed,
             # Native update entities advertise the currently available release.
             # When history is unknown, update to a known matching latest pair.
             published_tags=frozenset({self.companion_latest.tag}),
@@ -332,9 +334,10 @@ class VersionRepairs:
                 RepairReason.MANAGED_UPDATE_UNAVAILABLE, RepairCheck.COMPANION_REGISTRY
             )
         slug = self._slug()
+        app_managed = slug is not None and is_hassio(self.hass)
         app_entity = (
             registry.async_get_entity_id("update", "hassio", f"{slug}_version_latest")
-            if slug is not None
+            if app_managed
             else None
         )
         ids = [companion, *([app_entity] if app_entity else [])]
@@ -382,6 +385,7 @@ class VersionRepairs:
                 companion_state.attributes.get("latest_version"),
                 RepairCheck.COMPANION_CATALOG,
             ),
+            app_managed=app_managed,
             app_entity=app_entity,
             companion_entity=companion,
         )
@@ -681,6 +685,7 @@ class VersionFixFlow(RepairsFlow):
         _log_failure(self.repairs.spec, "preflight", reason, app=app, check=check)
         if reason not in {
             RepairReason.APP_UPDATE_UNAVAILABLE,
+            RepairReason.EXTERNAL_APP_UPDATE_REQUIRED,
             RepairReason.MATCHING_RELEASE_UNAVAILABLE,
             RepairReason.MANAGED_UPDATE_UNAVAILABLE,
             RepairReason.UPDATE_IN_PROGRESS,

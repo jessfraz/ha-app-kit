@@ -345,6 +345,7 @@ async def test_startup_probe_is_bounded_and_cancellation_is_inert(
 async def test_standalone_startup_cannot_update_the_backend(
     native: NativeRepair, hass_client: ClientSessionGenerator
 ) -> None:
+    native.supervised = False
     native.app = "0.8.0"
     native.states()
     issue_id = await setup_startup_repair(native, managed=False)
@@ -355,7 +356,7 @@ async def test_standalone_startup_cannot_update_the_backend(
     )
     result = await response.json()
     assert result["type"] == "form" and result["step_id"] == "retry"
-    assert result["errors"] == {"base": "app_update_unavailable"}
+    assert result["errors"] == {"base": "external_app_update_required"}
     assert native.events == []
     assert (
         await client.delete(f"/api/repairs/issues/fix/{result['flow_id']}")
