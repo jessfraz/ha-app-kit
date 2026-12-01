@@ -73,6 +73,10 @@ and a Retry version check button. Retrying refreshes native evidence before
 offering the update confirmation. It does not start a backup, update, or
 restart. Changed or unavailable entry ownership remains terminal.
 
+When the companion needs a newer externally managed app, the repair directs the
+operator to update the app in its deployment system, then retry. A matching
+external app still allows Home Assistant to update the companion and restart.
+
 Failure logs include only the public integration domain, repair stage, fixed
 reason and failed-check codes, and known loaded, backend, and target versions.
 They omit entry identifiers, transport exceptions, and backup or provider

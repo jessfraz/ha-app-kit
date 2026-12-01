@@ -29,6 +29,7 @@ def test_matching_forward_pair(
         loaded=ReleaseVersion.parse(loaded),
         staged=ReleaseVersion.parse(staged),
         app_latest=ReleaseVersion.parse(latest),
+        app_managed=True,
         published_tags=frozenset({published}),
     )
     assert str(plan.target) == target
@@ -44,5 +45,6 @@ def test_an_older_backend_catalog_cannot_downgrade_staged_companion() -> None:
             loaded=ReleaseVersion.parse("1.1.0"),
             staged=ReleaseVersion.parse("1.2.0"),
             app_latest=ReleaseVersion.parse("1.1.0"),
+            app_managed=True,
             published_tags=frozenset({"v1.1.0"}),
         )

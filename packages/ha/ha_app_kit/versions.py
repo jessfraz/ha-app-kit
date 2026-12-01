@@ -41,6 +41,7 @@ class ReleaseVersion:
 
 class RepairReason(StrEnum):
     APP_UPDATE_UNAVAILABLE = "app_update_unavailable"
+    EXTERNAL_APP_UPDATE_REQUIRED = "external_app_update_required"
     MATCHING_RELEASE_UNAVAILABLE = "matching_release_unavailable"
     ENTRY_UNAVAILABLE = "entry_unavailable"
     MANAGED_UPDATE_UNAVAILABLE = "managed_update_unavailable"
@@ -95,11 +96,16 @@ def plan_update(
     loaded: ReleaseVersion,
     staged: ReleaseVersion,
     app_latest: ReleaseVersion | None,
+    app_managed: bool,
     published_tags: frozenset[str],
 ) -> UpdatePlan:
     """Supervisor installs latest; Marketplace can install an explicit release."""
     target = max(app, loaded, staged)
     if app < target:
+        if not app_managed:
+            raise RepairUnavailable(
+                RepairReason.EXTERNAL_APP_UPDATE_REQUIRED, RepairCheck.CATALOG_MATCH
+            )
         if app_latest is None or app_latest < target:
             raise RepairUnavailable(
                 RepairReason.APP_UPDATE_UNAVAILABLE, RepairCheck.CATALOG_MATCH
