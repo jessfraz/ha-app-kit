@@ -8,3 +8,7 @@ for (const embedded of [false, true]) {
     await verifyAppNavigation(page, embedded);
   });
 }
+
+test("restores the legacy Packages Home Assistant panel", async ({ page }) => {
+  await verifyAppNavigation(page, true, true);
+});

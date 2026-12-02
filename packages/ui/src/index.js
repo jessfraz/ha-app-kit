@@ -483,6 +483,7 @@ function isRoutePath(value) {
  * @property {(url: URL, base: URL) => string} [readLocal] Translate legacy standalone URLs.
  * @property {(path: string, base: URL) => URL} [writeLocal] Preserve an existing standalone URL format.
  * @property {(path: string, url: URL) => string} [readParent] Translate legacy Home Assistant panel URLs.
+ * @property {string} [legacyPanel] Specific alternate built-in Home Assistant panel prefix.
  * @property {() => void} [onHostChange] Refresh links when the panel is discovered.
  */
 
@@ -502,6 +503,12 @@ export function createAppNavigation(options) {
     options.writeLocal ??
     ((path) => new URL(path === "/" ? "./" : `#${path}`, base));
   const readParent = options.readParent ?? ((path) => path);
+  const legacyPanel = options.legacyPanel;
+  if (legacyPanel && !/^\/[a-zA-Z0-9_-]+$/.test(legacyPanel)) {
+    throw new TypeError(
+      "The legacy Home Assistant panel must be a single path segment.",
+    );
+  }
   const embedded =
     /^\/api\/hassio_ingress\/[^/]+\//.test(base.pathname) &&
     window.parent !== window;
@@ -532,6 +539,16 @@ export function createAppNavigation(options) {
   /** @param {URL} url */
   const address = (url) => url.pathname + url.search + url.hash;
   const host = () => (prefix && parent ? parent : window);
+
+  /** @param {string} pathname */
+  function hostPrefix(pathname) {
+    if (
+      legacyPanel &&
+      (pathname === legacyPanel || pathname.startsWith(`${legacyPanel}/`))
+    )
+      return legacyPanel;
+    return pathname.match(appPanelPrefix)?.[0] ?? "";
+  }
 
   /** @param {Route} route */
   function url(route) {
@@ -656,7 +673,7 @@ export function createAppNavigation(options) {
     const { prefix: candidate, path } = event.data.route ?? {};
     if (typeof candidate !== "string" || typeof path !== "string") return;
     const normalized = candidate.replace(/\/$/, "");
-    if (normalized.match(appPanelPrefix)?.[0] !== normalized) return;
+    if (!normalized || hostPrefix(normalized) !== normalized) return;
     if (normalized !== prefix) {
       prefix = normalized;
       onHostChange?.();
@@ -675,7 +692,7 @@ export function createAppNavigation(options) {
     if (listening) return;
     listening = true;
     if (parent) {
-      prefix = parent.location.pathname.match(appPanelPrefix)?.[0] ?? "";
+      prefix = hostPrefix(parent.location.pathname);
       if (prefix) onHostChange?.();
       window.addEventListener("message", onMessage);
       parent.addEventListener("popstate", historyChanged);
@@ -698,6 +715,10 @@ export function createAppNavigation(options) {
     window.removeEventListener("message", onMessage);
     parent?.removeEventListener("popstate", historyChanged);
     parent?.removeEventListener("hashchange", historyChanged);
+    parent?.postMessage(
+      { type: "home-assistant/unsubscribe-properties" },
+      location.origin,
+    );
   }
 
   /** @param {PageTransitionEvent} event */
