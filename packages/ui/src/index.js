@@ -150,13 +150,7 @@ export function mountNavigation(navigation, options) {
     link.textContent = label;
     if (options.onNavigate) {
       link.addEventListener("click", (event) => {
-        if (
-          event.button === 0 &&
-          !event.metaKey &&
-          !event.ctrlKey &&
-          !event.shiftKey &&
-          !event.altKey
-        ) {
+        if (isPlainNavigationClick(event)) {
           options.onNavigate?.(id, event);
         }
       });
@@ -440,4 +434,303 @@ export function dismissOnBackdrop(dialog, close) {
 export function setButtonBusy(button, busy, unavailable = false) {
   button.disabled = busy || unavailable;
   button.setAttribute("aria-busy", String(busy));
+}
+/** @param {MouseEvent} event */
+export function isPlainNavigationClick(event) {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey
+  );
+}
+
+const appPanelPrefix = /^\/(?:app|hassio\/ingress)\/[a-zA-Z0-9_-]+(?=\/|$)/;
+
+/** @param {string} value */
+function isRoutePath(value) {
+  if (!value.startsWith("/") || /[\\?#\x00-\x20\x7f]/.test(value)) return false;
+  if (value === "/") return true;
+  try {
+    return value
+      .slice(1)
+      .split("/")
+      .every((segment) => {
+        const decoded = decodeURIComponent(segment);
+        return (
+          decoded &&
+          decoded !== "." &&
+          decoded !== ".." &&
+          !/[\\/\x00-\x1f\x7f]/.test(decoded)
+        );
+      });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @template Route
+ * @typedef {object} AppNavigationOptions
+ * @property {string} scope Stable app name for its private history entry.
+ * @property {URL} [base] App root, including the trailing slash.
+ * @property {(path: string) => Route | null} parse Exact lookup of a public route.
+ * @property {(route: Route) => string} format Canonical app path.
+ * @property {(path: string) => Route} fallback Safe destination for an unknown path.
+ * @property {(route: Route, opener?: HTMLElement) => unknown} render Render a route without submitting changes.
+ * @property {(url: URL, base: URL) => string} [readLocal] Translate legacy standalone URLs.
+ * @property {(path: string, base: URL) => URL} [writeLocal] Preserve an existing standalone URL format.
+ * @property {(path: string, url: URL) => string} [readParent] Translate legacy Home Assistant panel URLs.
+ * @property {() => void} [onHostChange] Refresh links when the panel is discovered.
+ */
+
+/**
+ * Own URL and history mechanics for one app. Route grammar, authorization and
+ * dialog focus stay with the app. Pass only fixed view names and opaque record
+ * IDs through the codec. Keep form contents and transient operations in memory.
+ * @template Route
+ * @param {AppNavigationOptions<Route>} options
+ */
+export function createAppNavigation(options) {
+  const { scope, parse, format, fallback, render, onHostChange } = options;
+  const base = options.base ?? new URL(document.baseURI);
+  const stateKey = `${scope}From`;
+  const readLocal = options.readLocal ?? ((url) => url.hash.slice(1) || "/");
+  const writeLocal =
+    options.writeLocal ??
+    ((path) => new URL(path === "/" ? "./" : `#${path}`, base));
+  const readParent = options.readParent ?? ((path) => path);
+  const embedded =
+    /^\/api\/hassio_ingress\/[^/]+\//.test(base.pathname) &&
+    window.parent !== window;
+  /** @type {Window | null} */
+  let parent = null;
+  let prefix = "";
+  let started = false;
+  let listening = false;
+  /** @type {string | null} */
+  let renderedPath = null;
+
+  if (embedded) {
+    try {
+      if (window.parent.location.origin === location.origin)
+        parent = window.parent;
+    } catch {
+      /* Cross-origin embeddings only own local history. */
+    }
+  }
+
+  /** @param {Route} route */
+  function pathFor(route) {
+    const path = format(route);
+    if (!isRoutePath(path)) throw new TypeError("Invalid app route path.");
+    return path;
+  }
+
+  /** @param {URL} url */
+  const address = (url) => url.pathname + url.search + url.hash;
+  const host = () => (prefix && parent ? parent : window);
+
+  /** @param {Route} route */
+  function url(route) {
+    const path = pathFor(route);
+    return prefix
+      ? new URL(prefix + path, location.origin)
+      : writeLocal(path, base);
+  }
+
+  /** @param {string} path */
+  function routeFor(path) {
+    if (path === "") path = "/";
+    const normalized = path !== "/" ? path.replace(/\/$/, "") : path;
+    return isRoutePath(normalized) ? parse(normalized) : null;
+  }
+
+  function localPath() {
+    return readLocal(new URL(location.href), base);
+  }
+
+  /** @param {URL} current */
+  function parentPath(current) {
+    if (
+      !prefix ||
+      (current.pathname !== prefix &&
+        !current.pathname.startsWith(prefix + "/"))
+    )
+      return null;
+    return readParent(current.pathname.slice(prefix.length) || "/", current);
+  }
+
+  /** @param {Route} route @param {boolean} replace @param {unknown} [state] */
+  function reflect(route, replace, state = null) {
+    const next = writeLocal(pathFor(route), base);
+    if (
+      next.origin !== location.origin ||
+      !next.pathname.startsWith(base.pathname)
+    ) {
+      throw new TypeError("App route escaped its base.");
+    }
+    if (address(next) !== address(new URL(location.href))) {
+      history[replace ? "replaceState" : "pushState"](state, "", address(next));
+    }
+  }
+
+  /** @param {Route} route @param {HTMLElement} [opener] */
+  function display(route, opener) {
+    renderedPath = pathFor(route);
+    return render(route, opener);
+  }
+
+  /** @param {Route} route @param {{replace?: boolean, opener?: HTMLElement}} [behavior] */
+  function go(route, { replace = false, opener } = {}) {
+    const owner = host();
+    const destination = url(route);
+    const current = new URL(owner.location.href);
+    const previousPath = owner === window ? localPath() : parentPath(current);
+    const previousRoute = previousPath === null ? null : routeFor(previousPath);
+    if (owner !== window) reflect(route, true);
+    if (address(destination) !== address(current)) {
+      const prior = replace
+        ? owner.history.state?.[stateKey]
+        : previousRoute === null
+          ? null
+          : pathFor(previousRoute);
+      const state = {
+        [stateKey]:
+          typeof prior === "string" && routeFor(prior) !== null ? prior : null,
+      };
+      if (owner !== window) {
+        owner.postMessage(
+          {
+            type: "home-assistant/navigate",
+            path: address(destination),
+            options: { replace, data: state },
+          },
+          location.origin,
+        );
+      } else reflect(route, replace, state);
+    }
+    return display(route, opener);
+  }
+
+  /** @param {Route} route */
+  function backTo(route) {
+    const owner = host();
+    if (owner.history.state?.[stateKey] === pathFor(route))
+      owner.history.back();
+    else return go(route, { replace: true });
+  }
+
+  /** @param {string} path @param {boolean} [force] */
+  function restorePath(path, force = false) {
+    const route = routeFor(path);
+    if (route === null) return go(fallback(path), { replace: true });
+    if (host() !== window) reflect(route, true);
+    // HA confirms a navigation with a properties message. Browsers can also
+    // emit both popstate and hashchange for the same history traversal.
+    if (force || pathFor(route) !== renderedPath) return display(route);
+  }
+
+  function restoreCurrent(force = false) {
+    const owner = host();
+    const path =
+      owner === window ? localPath() : parentPath(new URL(owner.location.href));
+    if (path !== null) return restorePath(path, force);
+  }
+
+  function historyChanged() {
+    return restoreCurrent();
+  }
+
+  /** @param {MessageEvent} event */
+  function onMessage(event) {
+    if (
+      !parent ||
+      event.source !== parent ||
+      event.origin !== location.origin ||
+      event.data?.type !== "home-assistant/properties"
+    )
+      return;
+    const { prefix: candidate, path } = event.data.route ?? {};
+    if (typeof candidate !== "string" || typeof path !== "string") return;
+    const normalized = candidate.replace(/\/$/, "");
+    if (normalized.match(appPanelPrefix)?.[0] !== normalized) return;
+    if (normalized !== prefix) {
+      prefix = normalized;
+      onHostChange?.();
+    }
+    const current = new URL(parent.location.href);
+    const actual = parentPath(current);
+    // A delayed properties message cannot roll back a more recent navigation.
+    if (
+      actual !== null &&
+      (current.pathname.slice(prefix.length) || "/") === (path || "/")
+    )
+      void restorePath(actual);
+  }
+
+  function attach() {
+    if (listening) return;
+    listening = true;
+    if (parent) {
+      prefix = parent.location.pathname.match(appPanelPrefix)?.[0] ?? "";
+      if (prefix) onHostChange?.();
+      window.addEventListener("message", onMessage);
+      parent.addEventListener("popstate", historyChanged);
+      parent.addEventListener("hashchange", historyChanged);
+      parent.postMessage(
+        { type: "home-assistant/subscribe-properties" },
+        location.origin,
+      );
+    }
+    window.addEventListener("popstate", historyChanged);
+    window.addEventListener("hashchange", historyChanged);
+    return restoreCurrent(true);
+  }
+
+  function detach() {
+    if (!listening) return;
+    listening = false;
+    window.removeEventListener("popstate", historyChanged);
+    window.removeEventListener("hashchange", historyChanged);
+    window.removeEventListener("message", onMessage);
+    parent?.removeEventListener("popstate", historyChanged);
+    parent?.removeEventListener("hashchange", historyChanged);
+  }
+
+  /** @param {PageTransitionEvent} event */
+  function pageHidden(event) {
+    if (event.persisted) detach();
+    else stop();
+  }
+
+  function start() {
+    if (started) return;
+    started = true;
+    window.addEventListener("pagehide", pageHidden);
+    window.addEventListener("pageshow", attach);
+    return attach();
+  }
+
+  function stop() {
+    if (!started) return;
+    started = false;
+    detach();
+    window.removeEventListener("pagehide", pageHidden);
+    window.removeEventListener("pageshow", attach);
+  }
+
+  return {
+    start,
+    stop,
+    restore: () => restoreCurrent(true),
+    url,
+    go,
+    backTo,
+    get prefix() {
+      return prefix;
+    },
+  };
 }

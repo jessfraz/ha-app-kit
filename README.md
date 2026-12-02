@@ -28,6 +28,15 @@ Serve `ha_app_ui::SCRIPT` as `app-kit.js` and `ha_app_ui::STYLESHEET` as
 `mountAppShell`, `mountNavigation`, and `setNotice` for the common landmarks.
 Branding, view routes, actions, and application data stay local.
 
+`createAppNavigation` coordinates standalone history and Home Assistant app
+panel routing. Supply `parse`, `format`, and `fallback` for the app's own
+public routes, and a `render` callback that restores the view without writing
+data. Use `url(route)` for anchor destinations and `isPlainNavigationClick`
+before handling a click in the current tab. Use `backTo` to dismiss a routed
+dialog while preserving Back and Forward. Apps can supply legacy URL readers
+for existing links. Route values should contain view names and opaque record
+IDs. Keep searches, credentials, and drafts out of URLs and history state.
+
 The shell returns its version and status nodes; it does not assign global IDs.
 `setStatus(text, kind)` distinguishes healthy, stale, and failed observations.
 Notices use a persistent polite live region. Blocking errors belong in a
