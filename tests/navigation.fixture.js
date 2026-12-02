@@ -66,11 +66,12 @@ const frontend = (
 
 const host = (
   /** @type {string} */ parent,
+  reportedPrefix = parent,
 ) => `<!doctype html><iframe title="Home Assistant app" src="${ingress}"></iframe>
 <script>
   const frame = document.querySelector('iframe');
   const fromParent = () => frame.contentWindow.postMessage({
-    type: 'home-assistant/properties', route: {prefix: '${parent}', path: location.pathname.slice('${parent}'.length)}
+    type: 'home-assistant/properties', route: {prefix: '${reportedPrefix}', path: location.pathname.slice('${parent}'.length)}
   }, location.origin);
   addEventListener('message', (event) => {
     if (event.source !== frame.contentWindow || event.origin !== location.origin) return;
@@ -81,9 +82,13 @@ const host = (
   addEventListener('popstate', fromParent);
 </script>`;
 
-/** @param {import('@playwright/test').Page} page @param {boolean} embedded @param {boolean} [legacy] */
-export async function verifyAppNavigation(page, embedded, legacy = false) {
-  const parent = legacy ? "/packages" : "/app/fictional_maintenance";
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {string | null} parent
+ * @param {string} [legacyPanel]
+ * @param {string} [reportedPrefix]
+ */
+async function serveNavigation(page, parent, legacyPanel, reportedPrefix) {
   await page.route(`${origin}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
     const contentType =
@@ -91,19 +96,21 @@ export async function verifyAppNavigation(page, embedded, legacy = false) {
     const body =
       path === "/app-kit.js"
         ? kit
-        : path.startsWith(parent)
-          ? host(parent)
-          : frontend(
-              path.startsWith(ingress) ? ingress : "/",
-              legacy ? parent : undefined,
-            );
+        : parent && (path === parent || path.startsWith(parent + "/"))
+          ? host(parent, reportedPrefix)
+          : frontend(path.startsWith(ingress) ? ingress : "/", legacyPanel);
     await route.fulfill({ contentType, body });
   });
+}
+
+/** @param {import('@playwright/test').Page} page @param {string | null} parent @param {string} [legacyPanel] */
+export async function verifyAppNavigation(page, parent, legacyPanel) {
+  await serveNavigation(page, parent, legacyPanel);
   const url = (/** @type {string} */ path) =>
-    embedded
-      ? `${origin}${parent}${path}`
+    parent
+      ? `${origin}${parent}${path === "/" ? "" : path}`
       : `${origin}/${path === "/" ? "" : `#${path}`}`;
-  const app = embedded ? page.frameLocator("iframe") : page;
+  const app = parent ? page.frameLocator("iframe") : page;
   const detail = app.getByRole("dialog", { name: "Example fan" });
   const open = app.getByRole("link", { name: "Open Example fan" });
   const settings = app.getByRole("link", { name: "Settings" });
@@ -142,4 +149,20 @@ export async function verifyAppNavigation(page, embedded, legacy = false) {
   await page.keyboard.press("Escape");
   await expect(detail).toBeHidden();
   await expect(page).toHaveURL(url("/settings"));
+}
+
+/** @param {import('@playwright/test').Page} page */
+export async function verifyUnrelatedParentNavigation(page) {
+  const parent = "/settings-preview";
+  await serveNavigation(page, parent, undefined, "/app/fictional_maintenance");
+  await page.goto(origin + parent);
+  const app = page.frameLocator("iframe");
+  const settings = app.getByRole("link", { name: "Settings" });
+  await settings.click();
+  await expect(app.getByRole("heading", { level: 1 })).toHaveText("Settings");
+  await expect(settings).toHaveAttribute(
+    "href",
+    `${origin}${ingress}#/settings`,
+  );
+  await expect(page).toHaveURL(origin + parent);
 }

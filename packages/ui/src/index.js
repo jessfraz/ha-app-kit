@@ -447,7 +447,9 @@ export function isPlainNavigationClick(event) {
   );
 }
 
-const appPanelPrefix = /^\/(?:app|hassio\/ingress)\/[a-zA-Z0-9_-]+(?=\/|$)/;
+// Supervisor also registers dedicated sidebar panels at /<repository>_<slug>.
+const appPanelPrefix =
+  /^\/(?:(?:app|hassio\/ingress)\/|(?:core|local|[a-f0-9]{8})_)[-_.A-Za-z0-9]+(?=\/|$)/;
 
 /** @param {string} value */
 function isRoutePath(value) {
@@ -673,12 +675,12 @@ export function createAppNavigation(options) {
     const { prefix: candidate, path } = event.data.route ?? {};
     if (typeof candidate !== "string" || typeof path !== "string") return;
     const normalized = candidate.replace(/\/$/, "");
-    if (!normalized || hostPrefix(normalized) !== normalized) return;
+    const current = new URL(parent.location.href);
+    if (!normalized || hostPrefix(current.pathname) !== normalized) return;
     if (normalized !== prefix) {
       prefix = normalized;
       onHostChange?.();
     }
-    const current = new URL(parent.location.href);
     const actual = parentPath(current);
     // A delayed properties message cannot roll back a more recent navigation.
     if (
