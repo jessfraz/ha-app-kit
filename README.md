@@ -39,8 +39,9 @@ cards. The returned element follows the card's DOM lifetime. Give it a stable
 aspect ratio. A source may be an HTTP(S) URL or an app-owned loader accepting an
 AbortSignal and returning a Blob. Use `loader.mount(frame, options)` for
 existing frames, then call its disposer or `loader.reset()` when leaving the
-view. Use `eager` for the main detail image and `present` for app-specific
-crops.
+view. Reset clears all frames owned by that loader, including visible frames.
+Give overlapping views separate loaders. Use `eager` for the main detail image
+and `present` for app-specific crops.
 
 `dismissOnBackdrop(dialog, close)` forwards a complete primary backdrop press to
 the app's existing close action. `setButtonBusy(button, busy, unavailable)`

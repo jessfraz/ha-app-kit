@@ -51,3 +51,25 @@ test("an unavailable preview can be reopened and read after it recovers", async 
   await open.click();
   await expect(page.getByRole("img", { name: "Parcel" })).toBeVisible();
 });
+
+test("reordering a gallery retains the decoded image and its place in the page", async ({
+  page,
+}) => {
+  await page.goto("/iframe.html?id=components-media--gallery&viewMode=story");
+  const image = page.getByRole("img", { name: "First parcel" });
+  await expect(image).toBeVisible();
+  const original = await image.elementHandle();
+  try {
+    await page
+      .getByRole("button", { name: "Move first parcel to end" })
+      .click();
+    await expect(page.locator("section > :last-child img")).toHaveAttribute(
+      "alt",
+      "First parcel",
+    );
+    expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
+    await expect(page.getByText("No parcel photo")).toBeVisible();
+  } finally {
+    await original?.dispose();
+  }
+});

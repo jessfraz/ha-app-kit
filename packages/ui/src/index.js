@@ -207,7 +207,7 @@ function safeUrl(value, doc) {
  * @property {string} [fallbackUrl]
  * @property {string} [emptyText]
  * @property {string} [errorText]
- * @property {HTMLElement} [placeholder]
+ * @property {(state: "empty" | "error") => HTMLElement} [placeholder]
  * @property {(image: HTMLImageElement) => HTMLElement} [present]
  * @property {() => void} [onError]
  */
@@ -278,7 +278,7 @@ export function createImageLoader() {
     }
     /** @param {"empty" | "error"} state @param {string} text */
     function placeholder(state, text) {
-      const label = options.placeholder ?? doc.createElement("span");
+      const label = options.placeholder?.(state) ?? doc.createElement("span");
       if (!options.placeholder) {
         label.className = "kit-image-label";
         label.textContent = text;
@@ -310,6 +310,7 @@ export function createImageLoader() {
           if (signal.aborted || !options.fallbackUrl) throw error;
           const fallback = safeUrl(options.fallbackUrl, doc);
           if (image.src === fallback) throw error;
+          releaseUrl();
           image.src = fallback;
           await image.decode();
         }
@@ -350,11 +351,16 @@ export function createImageLoader() {
       let dispose;
       return Object.assign(element, {
         connectImage() {
-          dispose = mount(element, options);
+          if (!mounted.has(element)) dispose = mount(element, options);
         },
         disconnectImage() {
-          dispose?.();
-          dispose = undefined;
+          // Moving a card within a gallery keeps its decoded image and in-flight request.
+          queueMicrotask(() => {
+            if (!element.isConnected) {
+              dispose?.();
+              dispose = undefined;
+            }
+          });
         },
       });
     },
