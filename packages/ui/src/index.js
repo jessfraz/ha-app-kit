@@ -757,3 +757,89 @@ export function createAppNavigation(options) {
     },
   };
 }
+
+/**
+ * @typedef {{component_name: string, url_path: string, config?: {addon?: string}}} RegisteredPanel
+ * @typedef {{panels: Record<string, RegisteredPanel>, fetchWithAuth: (path: string, init?: RequestInit) => Promise<Response>}} ReviewFrontend
+ * @param {unknown} value
+ * @returns {value is ReviewFrontend}
+ */
+function isReviewFrontend(value) {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    "fetchWithAuth" in value &&
+    typeof value.fetchWithAuth === "function" &&
+    "panels" in value &&
+    !!value.panels &&
+    typeof value.panels === "object"
+  );
+}
+
+/** Connect a review to the Home Assistant frontend that owns its panel.
+ * Standalone apps and cross-origin embeddings have no host.
+ */
+export function homeAssistantReviewHost() {
+  const embedded = window.parent !== window;
+  const owner = embedded ? window.parent : window;
+  if (embedded && !/^\/api\/hassio_ingress\/[^/]+\//.test(location.pathname))
+    return null;
+  let root;
+  try {
+    if (owner.location.origin !== location.origin) return null;
+    root = owner.document.querySelector("home-assistant");
+  } catch {
+    return null;
+  }
+  const hass = root && "hass" in root ? root.hass : null;
+  if (!isReviewFrontend(hass)) return null;
+
+  return {
+    /** @param {string} slug @param {string} path */
+    panelUrl(slug, path) {
+      if (!/^[a-z0-9_]+$/.test(slug) || !isRoutePath(path)) return null;
+      const names = Object.entries(hass.panels).filter(
+        ([key, panel]) =>
+          /^(?:local|core|[a-f0-9]{8})_/.test(key) &&
+          key.slice(key.indexOf("_") + 1) === slug &&
+          panel?.component_name === "app" &&
+          panel.url_path === key &&
+          panel.config?.addon === key,
+      );
+      return names.length === 1
+        ? "/" + names[0][0] + (path === "/" ? "" : path)
+        : null;
+    },
+    /** @param {string} path @param {RequestInit} [init] */
+    fetchWithAuth(path, init) {
+      const pathname = path.split("?")[0];
+      if (
+        !path.startsWith("/api/") ||
+        !isRoutePath(pathname) ||
+        path.includes("#")
+      )
+        throw new TypeError("Expected a local Home Assistant API path.");
+      return hass.fetchWithAuth(path, { ...init, redirect: "error" });
+    },
+    /** @param {string} url @param {{replace?: boolean}} [options] */
+    navigate(url, { replace = false } = {}) {
+      const path = url.startsWith(location.origin + "/")
+        ? url.slice(location.origin.length)
+        : url;
+      if (!isRoutePath(path) || !Object.hasOwn(hass.panels, path.split("/")[1]))
+        return false;
+      if (embedded) {
+        owner.postMessage(
+          { type: "home-assistant/navigate", path, options: { replace } },
+          location.origin,
+        );
+      } else {
+        owner.history[replace ? "replaceState" : "pushState"](null, "", path);
+        owner.dispatchEvent(
+          new CustomEvent("location-changed", { detail: { replace } }),
+        );
+      }
+      return true;
+    },
+  };
+}

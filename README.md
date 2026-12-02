@@ -38,6 +38,11 @@ supply legacy URL readers for existing links. Route values should contain view
 names and opaque record IDs. Keep searches, credentials, and drafts out of URLs
 and history state.
 
+For a cross-app review, use `homeAssistantReviewHost()` to resolve the target
+with `panelUrl(slug, path)`. Give the anchor that URL and call `navigate` on a
+plain click. The host can also fetch same-origin Home Assistant API resources
+through the signed-in frontend. Standalone apps can provide a fallback link.
+
 The shell returns its version and status nodes; it does not assign global IDs.
 `setStatus(text, kind)` distinguishes healthy, stale, and failed observations.
 Notices use a persistent polite live region. Blocking errors belong in a

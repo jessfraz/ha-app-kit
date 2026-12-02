@@ -1,6 +1,7 @@
 import { test } from "@playwright/test";
 import {
   verifyAppNavigation,
+  verifyReviewNavigation,
   verifyUnrelatedParentNavigation,
 } from "./navigation.fixture.js";
 
@@ -29,4 +30,10 @@ test("keeps app history local when the parent route does not match", async ({
   page,
 }) => {
   await verifyUnrelatedParentNavigation(page);
+});
+
+test("opens a linked review in the current Home Assistant document", async ({
+  page,
+}) => {
+  await verifyReviewNavigation(page);
 });
