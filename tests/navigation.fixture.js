@@ -166,3 +166,54 @@ export async function verifyUnrelatedParentNavigation(page) {
   );
   await expect(page).toHaveURL(origin + parent);
 }
+
+/** @param {import('@playwright/test').Page} page */
+export async function verifyReviewNavigation(page) {
+  const initial = "/0123abcd_mail";
+  const destination = "/abcd0123_utilities/paper-bills";
+  await page.route(origin + "/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/app-kit.js") {
+      return route.fulfill({ contentType: "text/javascript", body: kit });
+    }
+    const body =
+      pathname === ingress
+        ? `<a>Paper bills</a><output></output>
+      <script type="module">
+      import * as kit from "/app-kit.js";
+      const host = kit.homeAssistantReviewHost?.();
+      const link = document.querySelector("a");
+      if (host) {
+        link.href = host.panelUrl("utilities", "/paper-bills");
+        link.onclick = event => {
+          if (kit.isPlainNavigationClick(event) && host.navigate(link.pathname)) event.preventDefault();
+        };
+        document.querySelector("output").textContent = await (await host.fetchWithAuth("/api/fictional/v1/status")).text();
+      }
+      </script>`
+        : `<home-assistant></home-assistant>
+      <label>Unfinished note<input></label><iframe src="${ingress}"></iframe>
+      <script>
+        document.querySelector("home-assistant").hass = {
+          panels: { abcd0123_utilities: { component_name: "app", url_path: "abcd0123_utilities", config: {addon:"abcd0123_utilities"} } },
+          fetchWithAuth: path => Promise.resolve(new Response(path))
+        };
+        addEventListener("message", e => {
+          if(e.data?.type === "home-assistant/navigate" && e.source === document.querySelector("iframe").contentWindow)
+            history.pushState(null, "", e.data.path);
+        });
+      </script>`;
+    await route.fulfill({ contentType: "text/html", body });
+  });
+  await page.goto(origin + initial);
+  const frame = page.frameLocator("iframe");
+  await page.getByRole("textbox").fill("keep this page");
+  const link = frame.getByText("Paper bills");
+  await expect(link).toHaveAttribute("href", destination);
+  await expect(frame.locator("output")).toHaveText("/api/fictional/v1/status");
+  await link.click();
+  await expect(page).toHaveURL(origin + destination);
+  await expect(page.getByRole("textbox")).toHaveValue("keep this page");
+  await page.goBack();
+  await expect(page).toHaveURL(origin + initial);
+}
