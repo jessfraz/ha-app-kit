@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 
 const origin = "http://127.0.0.1:6007";
-const parent = "/app/fictional_maintenance";
 const ingress = "/api/hassio_ingress/fictional/";
 const kit = readFileSync(
   new URL("../packages/ui/src/index.js", import.meta.url),
@@ -11,6 +10,7 @@ const kit = readFileSync(
 
 const frontend = (
   /** @type {string} */ base,
+  /** @type {string | undefined} */ legacyPanel,
 ) => `<!doctype html><base href="${base}">
   <main>
   <nav><a id="home">Devices</a> <a id="settings">Settings</a></nav>
@@ -28,7 +28,7 @@ const frontend = (
     const detail = '/settings/example-fan';
     let returnFocus;
     const router = createAppNavigation({
-      scope: 'fictional',
+      scope: 'fictional', legacyPanel: ${JSON.stringify(legacyPanel)},
       parse: (path) => [home, settings, detail].includes(path) ? path : null,
       format: (path) => path,
       fallback: (path) => path.startsWith('/settings') ? settings : home,
@@ -64,7 +64,9 @@ const frontend = (
     router.start();
   </script>`;
 
-const host = `<!doctype html><iframe title="Home Assistant app" src="${ingress}"></iframe>
+const host = (
+  /** @type {string} */ parent,
+) => `<!doctype html><iframe title="Home Assistant app" src="${ingress}"></iframe>
 <script>
   const frame = document.querySelector('iframe');
   const fromParent = () => frame.contentWindow.postMessage({
@@ -79,8 +81,9 @@ const host = `<!doctype html><iframe title="Home Assistant app" src="${ingress}"
   addEventListener('popstate', fromParent);
 </script>`;
 
-/** @param {import('@playwright/test').Page} page @param {boolean} embedded */
-export async function verifyAppNavigation(page, embedded) {
+/** @param {import('@playwright/test').Page} page @param {boolean} embedded @param {boolean} [legacy] */
+export async function verifyAppNavigation(page, embedded, legacy = false) {
+  const parent = legacy ? "/packages" : "/app/fictional_maintenance";
   await page.route(`${origin}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
     const contentType =
@@ -89,8 +92,11 @@ export async function verifyAppNavigation(page, embedded) {
       path === "/app-kit.js"
         ? kit
         : path.startsWith(parent)
-          ? host
-          : frontend(path.startsWith(ingress) ? ingress : "/");
+          ? host(parent)
+          : frontend(
+              path.startsWith(ingress) ? ingress : "/",
+              legacy ? parent : undefined,
+            );
     await route.fulfill({ contentType, body });
   });
   const url = (/** @type {string} */ path) =>
