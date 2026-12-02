@@ -198,3 +198,240 @@ function safeUrl(value, doc) {
   }
   return url.href;
 }
+
+/**
+ * @typedef {object} ImageOptions
+ * @property {string | null | ((signal: AbortSignal) => Promise<Blob>)} source
+ * @property {string} alt
+ * @property {boolean} [eager]
+ * @property {string} [fallbackUrl]
+ * @property {string} [emptyText]
+ * @property {string} [errorText]
+ * @property {HTMLElement} [placeholder]
+ * @property {(image: HTMLImageElement) => HTMLElement} [present]
+ * @property {() => void} [onError]
+ */
+
+/** A removable gallery card owns its image for exactly as long as it is mounted. */
+class ImageFrame extends HTMLElement {
+  connectImage = () => {};
+  disconnectImage = () => {};
+  connectedCallback() {
+    this.connectImage();
+  }
+  disconnectedCallback() {
+    this.disconnectImage();
+  }
+}
+if (!customElements.get("ha-kit-image-frame")) {
+  customElements.define("ha-kit-image-frame", ImageFrame);
+}
+
+/** Load only near-visible images. All fetching and cache policy belongs to the app. */
+export function createImageLoader() {
+  /** @type {Map<Element, () => void>} */
+  const waiting = new Map();
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) waiting.get(entry.target)?.();
+      }
+    },
+    { rootMargin: "192px" },
+  );
+  /** @type {Map<HTMLElement, () => void>} */
+  const mounted = new Map();
+
+  /** @param {HTMLElement} frame @param {ImageOptions} options */
+  function mount(frame, options) {
+    mounted.get(frame)?.();
+    const doc = frame.ownerDocument;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const image = doc.createElement("img");
+    image.alt = options.alt;
+    image.decoding = "async";
+    // The observer already gated the fetch. Detached images must be able to decode.
+    image.loading = "eager";
+    image.referrerPolicy = "no-referrer";
+    if (options.eager) image.fetchPriority = "high";
+    /** @type {string | undefined} */
+    let objectUrl;
+    /** @type {number | undefined} */
+    let timer;
+    function releaseUrl() {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = undefined;
+    }
+    function dispose() {
+      if (signal.aborted) return;
+      controller.abort();
+      clearTimeout(timer);
+      observer.unobserve(frame);
+      waiting.delete(frame);
+      mounted.delete(frame);
+      frame.replaceChildren();
+      frame.removeAttribute("aria-busy");
+      delete frame.dataset.imageState;
+      image.removeAttribute("src");
+      releaseUrl();
+    }
+    /** @param {"empty" | "error"} state @param {string} text */
+    function placeholder(state, text) {
+      const label = options.placeholder ?? doc.createElement("span");
+      if (!options.placeholder) {
+        label.className = "kit-image-label";
+        label.textContent = text;
+      }
+      frame.dataset.imageState = state;
+      frame.replaceChildren(label);
+    }
+    async function load() {
+      observer.unobserve(frame);
+      waiting.delete(frame);
+      timer = window.setTimeout(() => {
+        const spinner = doc.createElement("span");
+        spinner.className = "kit-image-spinner";
+        spinner.setAttribute("aria-hidden", "true");
+        frame.replaceChildren(spinner);
+      }, 180);
+      frame.setAttribute("aria-busy", "true");
+      try {
+        const source = options.source;
+        if (typeof source === "function") {
+          const blob = await source(signal);
+          if (signal.aborted) return;
+          objectUrl = URL.createObjectURL(blob);
+          image.src = objectUrl;
+        } else if (source) image.src = safeUrl(source, doc);
+        try {
+          await image.decode();
+        } catch (error) {
+          if (signal.aborted || !options.fallbackUrl) throw error;
+          const fallback = safeUrl(options.fallbackUrl, doc);
+          if (image.src === fallback) throw error;
+          image.src = fallback;
+          await image.decode();
+        }
+        if (signal.aborted) return;
+        frame.replaceChildren(options.present?.(image) ?? image);
+        frame.dataset.imageState = "ready";
+      } catch {
+        if (!signal.aborted) {
+          releaseUrl();
+          placeholder("error", options.errorText ?? "Image unavailable");
+          options.onError?.();
+        }
+      } finally {
+        clearTimeout(timer);
+        if (!signal.aborted) frame.removeAttribute("aria-busy");
+      }
+    }
+    mounted.set(frame, dispose);
+    frame.replaceChildren();
+    if (!options.source) {
+      placeholder("empty", options.emptyText ?? "No image");
+    } else {
+      frame.dataset.imageState = "waiting";
+      if (options.eager) void load();
+      else {
+        waiting.set(frame, () => void load());
+        observer.observe(frame);
+      }
+    }
+    return dispose;
+  }
+  return {
+    mount,
+    /** Create a DOM-owned frame for lists that replace individual cards. @param {ImageOptions} options */
+    frame(options) {
+      const element = document.createElement("ha-kit-image-frame");
+      /** @type {(() => void) | undefined} */
+      let dispose;
+      return Object.assign(element, {
+        connectImage() {
+          dispose = mount(element, options);
+        },
+        disconnectImage() {
+          dispose?.();
+          dispose = undefined;
+        },
+      });
+    },
+    reset() {
+      for (const dispose of mounted.values()) dispose();
+    },
+  };
+}
+
+/**
+ * Call the app's own dismissal action only for a complete primary backdrop
+ * press. Closing on click consumes the gesture above underlying controls.
+ * @param {HTMLDialogElement} dialog @param {() => void} close
+ */
+export function dismissOnBackdrop(dialog, close) {
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
+  /** @type {number | null} */
+  let pointer = null;
+  /** @param {MouseEvent} event */
+  function outside(event) {
+    if (event.target !== dialog) return false;
+    const bounds = dialog.getBoundingClientRect();
+    return (
+      event.clientX < bounds.left ||
+      event.clientX >= bounds.right ||
+      event.clientY < bounds.top ||
+      event.clientY >= bounds.bottom
+    );
+  }
+  dialog.addEventListener(
+    "pointerdown",
+    (event) => {
+      pointer =
+        event.isPrimary && event.button === 0 && outside(event)
+          ? event.pointerId
+          : null;
+    },
+    options,
+  );
+  dialog.addEventListener(
+    "pointerup",
+    (event) => {
+      if (pointer !== event.pointerId || !outside(event)) pointer = null;
+    },
+    options,
+  );
+  dialog.addEventListener(
+    "click",
+    (event) => {
+      const dismiss = pointer !== null && event.button === 0 && outside(event);
+      pointer = null;
+      if (dismiss) close();
+    },
+    options,
+  );
+  dialog.addEventListener(
+    "pointercancel",
+    () => {
+      pointer = null;
+    },
+    options,
+  );
+  dialog.addEventListener(
+    "close",
+    () => {
+      pointer = null;
+    },
+    options,
+  );
+  return () => listeners.abort();
+}
+
+/** Apply the busy state while keeping app-owned availability rules explicit.
+ * @param {HTMLButtonElement} button @param {boolean} busy @param {boolean} [unavailable]
+ */
+export function setButtonBusy(button, busy, unavailable = false) {
+  button.disabled = busy || unavailable;
+  button.setAttribute("aria-busy", String(busy));
+}

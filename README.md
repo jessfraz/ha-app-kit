@@ -24,8 +24,8 @@ embed its assets at build time, so installed apps need neither Node nor a CDN.
 Consumers pin a toolkit release and keep their own release schedule.
 
 Serve `ha_app_ui::SCRIPT` as `app-kit.js` and `ha_app_ui::STYLESHEET` as
-`app-kit.css` through the app's existing web listener and ingress checks. The
-JavaScript module exports `mountAppShell`, `mountNavigation`, and `setNotice`.
+`app-kit.css` through the app's existing web listener and ingress checks. Use
+`mountAppShell`, `mountNavigation`, and `setNotice` for the common landmarks.
 Branding, view routes, actions, and application data stay local.
 
 The shell returns its version and status nodes; it does not assign global IDs.
@@ -33,6 +33,18 @@ The shell returns its version and status nodes; it does not assign global IDs.
 Notices use a persistent polite live region. Blocking errors belong in a
 separate app-owned alert. Icon URLs are relative or HTTP(S); app-owned inline
 SVG belongs in `brand`.
+
+Use `createImageLoader().frame({source, alt})` in lists that replace individual
+cards. The returned element follows the card's DOM lifetime. Give it a stable
+aspect ratio. A source may be an HTTP(S) URL or an app-owned loader accepting an
+AbortSignal and returning a Blob. Use `loader.mount(frame, options)` for
+existing frames, then call its disposer or `loader.reset()` when leaving the
+view. Use `eager` for the main detail image and `present` for app-specific
+crops.
+
+`dismissOnBackdrop(dialog, close)` forwards a complete primary backdrop press to
+the app's existing close action. `setButtonBusy(button, busy, unavailable)`
+marks a pending action while respecting the app's other availability checks.
 
 Long native dialogs can use `dialog-panel`, with a form containing
 `dialog-heading`, `dialog-body`, and `dialog-footer`. Only the body scrolls; an
