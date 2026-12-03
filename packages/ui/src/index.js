@@ -843,3 +843,85 @@ export function homeAssistantReviewHost() {
     },
   };
 }
+
+/**
+ * @typedef {"neutral"|"success"|"warning"|"danger"|"info"|"partial"} StatusTone
+ * @typedef {{id: string, label: string, count: number|null, tone: StatusTone, description?: string}} StatusFilter
+ */
+/**
+ * Keep each filter's native button and keyboard focus while counts change.
+ * The app owns selection, routing, and the meaning of each count.
+ * @param {HTMLElement} container
+ * @param {{ label: string, onSelect: (id: string) => void }} options
+ */
+export function createStatusFilterGroup(container, { label, onSelect }) {
+  const doc = container.ownerDocument;
+  /** @type {Map<string, ReturnType<typeof create>>} */
+  const controls = new Map();
+  container.setAttribute("role", "group");
+  container.setAttribute("aria-label", label);
+  container.classList.add("kit-status-filters");
+
+  /** @param {string} id */
+  function create(id) {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = "kit-status-filter";
+    button.dataset.statusId = id;
+    const label = doc.createElement("span");
+    label.className = "kit-status-label";
+    const count = doc.createElement("span");
+    count.className = "kit-status-count";
+    const description = doc.createElement("span");
+    description.className = "kit-status-description";
+    button.append(label, " ", count, " ", description);
+    button.addEventListener("click", () => onSelect(id));
+    return { button, label, count, description };
+  }
+
+  /** @param {readonly StatusFilter[]} items @param {string|null} selected */
+  function update(items, selected) {
+    const ids = new Set(items.map((item) => item.id));
+    if (ids.size !== items.length)
+      throw new TypeError("Filter IDs must be unique.");
+    const focused = doc.activeElement;
+    const ownedFocus =
+      focused instanceof HTMLButtonElement &&
+      focused.parentElement === container;
+    for (const [id, control] of controls) {
+      if (!ids.has(id)) {
+        control.button.remove();
+        controls.delete(id);
+      }
+    }
+    let index = 0;
+    for (const item of items) {
+      let control = controls.get(item.id);
+      if (!control) {
+        control = create(item.id);
+        controls.set(item.id, control);
+      }
+      const { button, label, count, description } = control;
+      if (label.textContent !== item.label) label.textContent = item.label;
+      const number = item.count === null ? "" : `(${item.count})`;
+      if (count.textContent !== number) count.textContent = number;
+      count.hidden = item.count === null;
+      const extra = item.description ?? "";
+      if (description.textContent !== extra) description.textContent = extra;
+      description.hidden = !extra;
+      button.dataset.tone = item.tone;
+      button.setAttribute("aria-pressed", String(item.id === selected));
+      const next = container.children.item(index++);
+      if (button !== next) container.insertBefore(button, next);
+    }
+    if (ownedFocus && doc.activeElement !== focused) {
+      const fallback =
+        (selected === null ? undefined : controls.get(selected))?.button ??
+        container.firstElementChild;
+      const next = focused.isConnected ? focused : fallback;
+      if (next instanceof HTMLButtonElement)
+        next.focus({ preventScroll: true });
+    }
+  }
+  return { update };
+}

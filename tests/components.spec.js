@@ -249,3 +249,29 @@ test("long dialog keeps actions visible while its fields scroll", async ({
   await cancel.click();
   await expect(open).toBeFocused();
 });
+
+test("counted filters keep their focus and selection as verified counts arrive", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-controls--status-filters&viewMode=story",
+  );
+  const group = page.getByRole("group", { name: "Status" });
+  const ready = group.getByRole("button", { name: "Ready (1)" });
+  await expect(
+    group.getByRole("button", { name: "All", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await ready.focus();
+  await page.keyboard.press("Enter");
+  const selected = group.getByRole("button", { name: "Ready (2)" });
+  await expect(selected).toBeFocused();
+  await expect(selected).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    group.getByRole("button", { name: "Waiting (0) All sources" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Update count" }).click();
+  await expect(group.getByRole("button", { name: "All (2)" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+});

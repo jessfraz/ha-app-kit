@@ -83,3 +83,15 @@ universal domain model.
 [`packages/ha`](packages/ha/README.md) supplies the version-repair flow and a
 build-time bundler for each companion's private helper package. It uses native
 HA backups and update entities, with matching release readbacks before restart.
+
+Use `createStatusFilterGroup(container, { label, onSelect })` for filters with
+counts. Pass ordered items and the selected ID to `update`. A null count means
+the service has not reported one yet. The same semantic `data-tone` colors work
+on `.kit-status-row` and `.kit-status-badge`. Use `button.danger` on the final
+destructive action.
+
+In authenticated web handlers, expand `?v=__HA_KIT_ASSET_ID__` on Kit script and
+stylesheet references with `ha_app_ui::version_asset_links`. Apply
+`asset_cache_control(request_query)` only when returning the embedded Kit script
+or stylesheet. HTML, app data and private media keep app-owned cache policies.
+The fingerprint changes when the embedded Kit bytes change.

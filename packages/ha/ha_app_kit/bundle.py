@@ -16,7 +16,7 @@ from .versions import ReleaseVersion
 
 _KIT_URL = "https://github.com/jessfraz/ha-app-kit"
 _SHA = re.compile(r"[0-9a-f]{40}\Z")
-_RUNTIME_FILES = ("__init__.py", "versions.py", "repairs.py")
+_RUNTIME_FILES = ("__init__.py", "versions.py", "repairs.py", "origin.py")
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,7 +136,14 @@ def bundle(kit: LockedKit, integration: Path) -> dict[str, object]:
         old = json.loads(marker.read_text())
         if old.get("producer") != "ha-app-kit" or old.get("domain") != domain:
             raise ValueError("Refusing to replace an unowned helper directory")
-        expected = {*_RUNTIME_FILES, "version.py", "source.json"}
+        # An installed bundle may predate newly added runtime modules.
+        previous_files = old.get("files")
+        if not isinstance(previous_files, dict) or not previous_files.keys() <= {
+            *_RUNTIME_FILES,
+            "version.py",
+        }:
+            raise ValueError("Generated helper receipt contains unknown files")
+        expected = {*previous_files, "source.json"}
         for path in target.iterdir():
             if path.name == "__pycache__" and path.is_dir() and not path.is_symlink():
                 if all(p.is_file() and p.suffix == ".pyc" for p in path.iterdir()):

@@ -156,6 +156,14 @@ def test_real_vendored_cargo_metadata_and_packaged_producer(
         .read_text()
         .endswith('LOADED_VERSION = "1.2.3"\n')
     )
+    # Upgrade an installed bundle whose release shipped without the origin helper.
+    del receipt["files"]["origin.py"]
+    (target / "_app_kit/origin.py").unlink()
+    (target / "_app_kit/source.json").write_text(json.dumps(receipt))
+    bundle(kit, target)
+    assert (target / "_app_kit/origin.py").read_bytes() == (
+        resource_crate / "ha_app_kit/origin.py"
+    ).read_bytes()
     # A caller's manual helper edit is never silently overwritten on rebundle.
     (target / "_app_kit/versions.py").write_text("# Preserve unexpected source work.\n")
     with pytest.raises(ValueError, match="modified"):
