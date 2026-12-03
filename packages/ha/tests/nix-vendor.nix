@@ -11,9 +11,11 @@
       (root + /Cargo.toml)
       (root + /Cargo.lock)
       (root + /packages/ui)
+      (root + /packages/runtime)
       ../Cargo.toml
       ../brand.py
       ../bundle.py
+      ../marketplace.py
       ../version-repair.json
       ../icons
       ../rust
@@ -46,6 +48,7 @@ in
   pkgs.runCommand "ha-app-kit-companion-vendoring" {
     nativeBuildInputs = [
       pkgs.cargo
+      pkgs.gitMinimal
       (pkgs.python314.withPackages (ps: [ps.pyyaml]))
     ];
   } ''
@@ -82,6 +85,33 @@ in
     done
     cmp app/icon.png ${vendor}/ha-app-kit-ha-${kitVersion}/icons/png/mailbox-outline/app-icon.png
     cmp companion/brand/icon@2x.png ${vendor}/ha-app-kit-ha-${kitVersion}/icons/png/mailbox-outline/icon@2x.png
+    mkdir -p consumer/custom_components
+    cp -r companion consumer/custom_components/example
+    cp -r app consumer/app
+    printf '%s\n' 'Fictional license' > consumer/LICENSE
+    component=consumer/custom_components/example
+    touch "$component/__init__.py" "$component/repairs.py" "$component/untracked"
+    git init -q consumer
+    git -C consumer add LICENSE custom_components/example/{__init__.py,manifest.json,repairs.py,strings.json,translations,brand,ICON-LICENSE.txt}
+    marketplace=${vendor}/ha-app-kit-ha-${kitVersion}/marketplace.py
+    for archive_dir in first second; do
+      python "$marketplace" --root "$PWD/consumer" --check-brand app --frontend-kit --output "$archive_dir"
+    done
+    cmp first/example.zip second/example.zip
+    python "$marketplace" --root "$PWD/consumer" --output native
+    python - <<'PY'
+    import zipfile
+    from pathlib import Path
+    with zipfile.ZipFile("first/example.zip") as browser, zipfile.ZipFile("native/example.zip") as native:
+        assert set(browser.namelist()) - set(native.namelist()) == {"frontend/kit.js"}
+        assert browser.read("frontend/kit.js") == Path("${vendor}/ha-app-ui-${kitVersion}/src/index.js").read_bytes()
+        assert {"__init__.py", "LICENSE", "repairs.py", "_app_kit/discovery.py", "_app_kit/source.json"} <= set(native.namelist())
+        assert "untracked" not in browser.namelist()
+        for member in native.infolist():
+            assert native.read(member) == browser.read(member.filename)
+            assert member.external_attr >> 16 == 0o100644
+            assert member.date_time == (2020, 1, 1, 0, 0, 0)
+    PY
     python - <<'PY'
     import json
     import hashlib

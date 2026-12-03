@@ -19,7 +19,7 @@ const frontend = (
     <h2>Example fan</h2><label>Notes <input></label><button>Close</button>
   </dialog></main>
   <script type="module">
-    import { createAppNavigation, isPlainNavigationClick } from '/app-kit.js';
+    import { createAppNavigation } from '/app-kit.js';
     const element = (selector) => document.querySelector(selector);
     const link = element('#detail-link');
     const dialog = element('dialog');
@@ -44,21 +44,9 @@ const frontend = (
           returnFocus?.focus();
         }
       },
-      onHostChange: () => restoreLinks(),
     });
     const destinations = new Map([[element('#home'), home], [element('#settings'), settings], [link, detail]]);
-    function restoreLinks() { for (const [anchor,path] of destinations) anchor.href = router.url(path); }
-    restoreLinks();
-    for (const [anchor, path] of destinations) anchor.addEventListener('click', (event) => {
-      if (event.ctrlKey || event.metaKey) {
-        document.querySelector('main').dataset.native = String(isPlainNavigationClick(event));
-        event.preventDefault();
-        return;
-      }
-      if (!isPlainNavigationClick(event)) return;
-      event.preventDefault();
-      router.go(path, {opener:anchor});
-    });
+    for (const [anchor, path] of destinations) router.bindLink(anchor, () => path);
     dialog.querySelector('button').addEventListener('click', () => router.backTo(settings));
     dialog.addEventListener('cancel', (event) => { event.preventDefault(); router.backTo(settings); });
     router.start();
@@ -118,8 +106,26 @@ export async function verifyAppNavigation(page, parent, legacyPanel) {
   await page.goto(url("/"));
   await expect(app.getByRole("heading", { level: 1 })).toHaveText("Devices");
   await expect(settings).toHaveAttribute("href", url("/settings"));
-  await settings.dispatchEvent("click", { button: 0, metaKey: true });
-  await expect(app.getByRole("main")).toHaveAttribute("data-native", "false");
+  const intercepted = await settings.evaluate((link) => {
+    let intercepted = true;
+    link.addEventListener(
+      "click",
+      (event) => {
+        intercepted = event.defaultPrevented;
+        event.preventDefault(); // Keep this synthetic click in the test tab.
+      },
+      { once: true },
+    );
+    link.dispatchEvent(
+      new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        metaKey: true,
+      }),
+    );
+    return intercepted;
+  });
+  expect(intercepted).toBe(false);
   await expect(page).toHaveURL(url("/"));
   await settings.click();
   await expect(page).toHaveURL(url("/settings"));

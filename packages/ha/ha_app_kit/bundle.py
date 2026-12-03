@@ -16,7 +16,13 @@ from .versions import ReleaseVersion
 
 _KIT_URL = "https://github.com/jessfraz/ha-app-kit"
 _SHA = re.compile(r"[0-9a-f]{40}\Z")
-_RUNTIME_FILES = ("__init__.py", "versions.py", "repairs.py", "origin.py")
+_RUNTIME_FILES = (
+    "__init__.py",
+    "versions.py",
+    "repairs.py",
+    "origin.py",
+    "discovery.py",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +30,7 @@ class LockedKit:
     root: Path
     revision: str
     tag: str
+    ui_root: Path | None = None
 
 
 def _source_identity(value: object) -> tuple[str, str]:
@@ -41,7 +48,7 @@ def _source_identity(value: object) -> tuple[str, str]:
     return source.fragment, tag
 
 
-def resolve_locked_kit(manifest: Path) -> LockedKit:
+def resolve_locked_kit(manifest: Path, *, require_ui: bool = False) -> LockedKit:
     """Use Cargo's supported metadata API, without searching its cache layout."""
     manifest = manifest.resolve(strict=True)
     locked = tomllib.loads(manifest.with_name("Cargo.lock").read_text())
@@ -84,7 +91,13 @@ def resolve_locked_kit(manifest: Path) -> LockedKit:
     translations = crate / "version-repair.json"
     if translations.is_symlink() or not translations.is_file():
         raise ValueError("Locked HA App Kit repair translations are incomplete")
-    return LockedKit(root=crate, revision=revision, tag=tag)
+    ui_root = None
+    if require_ui:
+        ui = [p for p in metadata["packages"] if p["name"] == "ha-app-ui"]
+        if len(ui) != 1 or ui[0]["source"] != source:
+            raise ValueError("HA App Kit crates must share one locked source")
+        ui_root = Path(ui[0]["manifest_path"]).resolve(strict=True).parent
+    return LockedKit(root=crate, revision=revision, tag=tag, ui_root=ui_root)
 
 
 def _repair_translations(kit: LockedKit, integration: Path) -> dict[Path, bytes]:

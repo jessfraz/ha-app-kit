@@ -19,6 +19,17 @@ receipt records the Kit tag, exact commit, companion version, and file hashes.
 Rebundling refuses unowned or modified helper files. Home Assistant loads the
 helper from each integration's private `_app_kit` package.
 
+The consumer's `scripts/build-integration` locates `marketplace.py` in its
+locked resource crate. The producer verifies both Kit pins, bundles the helper,
+and optionally writes a reproducible ZIP from the tracked integration and the
+generated files. Property and Utilities include the pinned browser module with
+`--frontend-kit`. The same brand check runs against the staged archive.
+
+Single-instance companions with standard Supervisor discovery may subclass
+`DiscoveredAppFlow`. The helper validates and stages the advertised origin,
+credential, slug, and unique ID. The companion's confirmation step probes its
+own API and checks its required role before creating or updating the entry.
+
 For Nix, `cargoLock.allowBuiltinFetchGit = true` supports lock-file updates
 without a versioned Kit hash entry. Keep hashes for other dependencies and
 verify that both Kit packages have the same expected repository/tag/commit.

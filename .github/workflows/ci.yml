@@ -34,6 +34,9 @@ jobs:
       - run:
           nix develop --command cargo package -p ha-app-kit-ha --locked
           --allow-dirty
+      - run:
+          nix develop --command cargo package -p ha-app-kit-runtime --locked
+          --allow-dirty
 
   companion:
     name: HA companion
