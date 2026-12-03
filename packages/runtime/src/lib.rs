@@ -1,6 +1,9 @@
 //! Announce only the dedicated adapter credential through Supervisor's
 //! authenticated discovery channel. No credentials enter the web dashboard.
 
+#[cfg(feature = "installation")]
+pub mod installation;
+
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;

@@ -27,7 +27,7 @@ jobs:
       - run:
           nix develop --command cargo clippy --locked --all --benches --tests
           --examples --all-features -- -D warnings
-      - run: nix develop --command cargo test --locked
+      - run: nix develop --command cargo test --locked --all-features
       - run:
           nix develop --command cargo package -p ha-app-ui --locked
           --allow-dirty

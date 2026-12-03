@@ -491,6 +491,31 @@ export function setButtonBusy(button, busy, unavailable = false) {
   button.disabled = busy || unavailable;
   button.setAttribute("aria-busy", String(busy));
 }
+
+/**
+ * Rebuild the pages a user has opened from the first page's current cursor.
+ * The caller owns the filter scope, request cancellation and presentation.
+ * @template T
+ * @param {{items: T[], next_page: string | null}} first
+ * @param {number} maxPages
+ * @param {AbortSignal} signal
+ * @param {(cursor: string) => Promise<{items: T[], next_page: string | null}>} readNext
+ */
+export async function readVisiblePages(first, maxPages, signal, readNext) {
+  signal.throwIfAborted();
+  const items = [...first.items];
+  let nextPage = first.next_page;
+  let pageCount = 1;
+  while (pageCount < maxPages && nextPage) {
+    const page = await readNext(nextPage);
+    signal.throwIfAborted();
+    items.push(...page.items);
+    nextPage = page.next_page;
+    pageCount++;
+  }
+  return { items, nextPage, pageCount };
+}
+
 /** @param {MouseEvent} event */
 export function isPlainNavigationClick(event) {
   return (
