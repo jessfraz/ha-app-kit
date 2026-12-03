@@ -17,10 +17,7 @@
       ../version-repair.json
       ../icons
       ../rust
-      ../ha_app_kit/__init__.py
-      ../ha_app_kit/bundle.py
-      ../ha_app_kit/versions.py
-      ../ha_app_kit/repairs.py
+      (pkgs.lib.fileset.fileFilter (file: file.hasExt "py") ../ha_app_kit)
     ];
   };
   lockFile = pkgs.writeText "fictional-companion-Cargo.lock" ''
