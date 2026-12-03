@@ -22,6 +22,8 @@ _RUNTIME_FILES = (
     "repairs.py",
     "origin.py",
     "discovery.py",
+    "backup.py",
+    "transport.py",
 )
 
 
