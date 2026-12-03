@@ -760,7 +760,7 @@ export function createAppNavigation(options) {
     if (!normalized || hostPrefix(current.pathname) !== normalized) return;
     if (normalized !== prefix) {
       prefix = normalized;
-      refreshLinks();
+      refreshHostLinks();
     }
     const actual = parentPath(current);
     // A delayed properties message cannot roll back a more recent navigation.
@@ -789,12 +789,19 @@ export function createAppNavigation(options) {
     return link;
   }
 
-  function refreshLinks() {
-    for (const link of document.querySelectorAll("a[data-kit-route-link]")) {
+  /** Update native link destinations after view state changes.
+   * @param {ParentNode} [root] Container holding the visible bound links.
+   */
+  function refreshLinks(root = document) {
+    for (const link of root.querySelectorAll("a[data-kit-route-link]")) {
       if (!(link instanceof HTMLAnchorElement)) continue;
       const route = boundLinks.get(link);
       if (route) link.href = url(route()).href;
     }
+  }
+
+  function refreshHostLinks() {
+    refreshLinks();
     onHostChange?.();
   }
 
@@ -803,7 +810,7 @@ export function createAppNavigation(options) {
     listening = true;
     if (parent) {
       prefix = hostPrefix(parent.location.pathname);
-      if (prefix) refreshLinks();
+      if (prefix) refreshHostLinks();
       window.addEventListener("message", onMessage);
       parent.addEventListener("popstate", historyChanged);
       parent.addEventListener("hashchange", historyChanged);
@@ -861,6 +868,7 @@ export function createAppNavigation(options) {
     go,
     backTo,
     bindLink,
+    refreshLinks,
     get prefix() {
       return prefix;
     },

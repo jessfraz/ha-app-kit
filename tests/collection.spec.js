@@ -45,3 +45,18 @@ test("equipment picker disambiguates equal names and supports selection and Esca
   await expect(page.getByText("No matches.")).toHaveCount(0);
   await expect(input).toHaveAttribute("aria-expanded", "false");
 });
+
+test("a single dashboard metric uses the available phone width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(
+    "/iframe.html?id=components-collections--equipment&viewMode=story",
+  );
+  const group = page.locator(".statistics");
+  const tile = group.locator(".kit-metric");
+  await expect(tile).toBeVisible();
+  const bounds = await group.boundingBox();
+  const card = await tile.boundingBox();
+  expect(card?.width).toBe(bounds?.width);
+});

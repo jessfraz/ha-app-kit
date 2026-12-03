@@ -868,9 +868,15 @@ button.kit-status-filter[aria-pressed="true"] {
   .kit-row-status {
     justify-self: start;
   }
-  .kit-counted-metrics,
-  .kit-metrics {
+  .kit-counted-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kit-metrics {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .kit-metrics > .kit-metric {
+    flex: 1 1 calc((100% - var(--space-2)) / 2);
   }
   .kit-filter-fields {
     display: grid;
