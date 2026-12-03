@@ -961,15 +961,20 @@ export function homeAssistantReviewHost() {
  * Keep each filter's native button and keyboard focus while counts change.
  * The app owns selection, routing, and the meaning of each count.
  * @param {HTMLElement} container
- * @param {{ label: string, onSelect: (id: string) => void }} options
+ * @param {{ label: string, onSelect: (id: string) => void, presentation?: "compact"|"metrics" }} options
  */
-export function createStatusFilterGroup(container, { label, onSelect }) {
+export function createStatusFilterGroup(
+  container,
+  { label, onSelect, presentation = "compact" },
+) {
   const doc = container.ownerDocument;
   /** @type {Map<string, ReturnType<typeof create>>} */
   const controls = new Map();
   container.setAttribute("role", "group");
   container.setAttribute("aria-label", label);
   container.classList.add("kit-status-filters");
+  const metrics = presentation === "metrics";
+  container.classList.toggle("kit-counted-metrics", metrics);
 
   /** @param {string} id */
   function create(id) {
@@ -983,7 +988,8 @@ export function createStatusFilterGroup(container, { label, onSelect }) {
     count.className = "kit-status-count";
     const description = doc.createElement("span");
     description.className = "kit-status-description";
-    button.append(label, " ", count, " ", description);
+    if (metrics) button.append(count, " ", label, " ", description);
+    else button.append(label, " ", count, " ", description);
     button.addEventListener("click", () => onSelect(id));
     return { button, label, count, description };
   }
@@ -1012,7 +1018,12 @@ export function createStatusFilterGroup(container, { label, onSelect }) {
       }
       const { button, label, count, description } = control;
       if (label.textContent !== item.label) label.textContent = item.label;
-      const number = item.count === null ? "" : `(${item.count})`;
+      const number =
+        item.count === null
+          ? ""
+          : metrics
+            ? String(item.count)
+            : `(${item.count})`;
       if (count.textContent !== number) count.textContent = number;
       count.hidden = item.count === null;
       const extra = item.description ?? "";
@@ -1033,4 +1044,209 @@ export function createStatusFilterGroup(container, { label, onSelect }) {
     }
   }
   return { update };
+}
+
+/** @typedef {{id:string, label:string, value:string|number, note?:string, tone?:StatusTone}} Metric */
+/** Render passive values, retaining their nodes during polling and allowing zero or a formatted unknown.
+ * @param {HTMLElement} container */
+export function createMetricGroup(container) {
+  const doc = container.ownerDocument;
+  container.classList.add("kit-metrics");
+  function create() {
+    const cell = doc.createElement("div");
+    cell.className = "kit-metric";
+    const label = doc.createElement("span");
+    label.className = "kit-metric-label";
+    const value = doc.createElement("strong");
+    value.className = "kit-metric-value";
+    const note = doc.createElement("span");
+    note.className = "kit-metric-note";
+    cell.append(label, value, note);
+    return { cell, label, value, note };
+  }
+  /** @type {Map<string, ReturnType<typeof create>>} */
+  const cells = new Map();
+  /** @param {readonly Metric[]} items */
+  function update(items) {
+    const ids = new Set(items.map((item) => item.id));
+    if (ids.size !== items.length)
+      throw new TypeError("Metric IDs must be unique.");
+    for (const [id, entry] of cells) {
+      if (!ids.has(id)) {
+        entry.cell.remove();
+        cells.delete(id);
+      }
+    }
+    for (const [index, item] of items.entries()) {
+      const entry = cells.get(item.id) ?? create();
+      cells.set(item.id, entry);
+      if (entry.label.textContent !== item.label)
+        entry.label.textContent = item.label;
+      const value = String(item.value);
+      if (entry.value.textContent !== value) entry.value.textContent = value;
+      const note = item.note ?? "";
+      if (entry.note.textContent !== note) entry.note.textContent = note;
+      if (entry.note.hidden !== !note) entry.note.hidden = !note;
+      if (entry.cell.dataset.tone !== item.tone) {
+        if (item.tone) entry.cell.dataset.tone = item.tone;
+        else delete entry.cell.dataset.tone;
+      }
+      const next = container.children.item(index);
+      if (next !== entry.cell) container.insertBefore(entry.cell, next);
+    }
+  }
+  return { update };
+}
+
+/** @param {HTMLDetailsElement} details
+ * @param {{clear:HTMLButtonElement,onClear:()=>void}} options */
+export function createFilterToolbar(details, { clear, onClear }) {
+  const element = details.querySelector("summary");
+  if (!element) throw new TypeError("The filter disclosure needs a summary.");
+  const summary = element;
+  const label = summary.textContent.trim() || "Filters";
+  details.open =
+    details.ownerDocument.defaultView?.matchMedia("(min-width: 601px)")
+      .matches ?? false;
+  clear.addEventListener("click", onClear);
+  /** @param {number} activeCount */
+  function update(activeCount) {
+    const text = activeCount ? `${label} (${activeCount})` : label;
+    if (summary.textContent !== text) summary.textContent = text;
+    if (!activeCount && clear === clear.ownerDocument.activeElement)
+      summary.focus({ preventScroll: true });
+    clear.hidden = activeCount === 0;
+  }
+  return { update };
+}
+
+/** @typedef {{id:string,label:string,description?:string}} PickerOption */
+/** Keep focus in the labelled input as the user searches and navigates results.
+ * @template {PickerOption} Option
+ * @param {HTMLElement} container
+ * @param {{label:string,search:(query:string,signal:AbortSignal)=>Promise<readonly Option[]>|readonly Option[],onSelect:(option:Option)=>void}} options */
+export function createSearchPicker(container, { label, search, onSelect }) {
+  const field = container.querySelector('input[type="search"]');
+  const results = container.querySelector("[data-picker-results]");
+  const status = container.querySelector("[data-picker-status]");
+  if (
+    !(field instanceof HTMLInputElement) ||
+    !(results instanceof HTMLElement) ||
+    !results.id
+  )
+    throw new TypeError(
+      "A search picker needs a search input and an identified results list.",
+    );
+  const input = field;
+  const list = results;
+  const doc = container.ownerDocument;
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-expanded", "false");
+  input.setAttribute("aria-controls", list.id);
+  list.classList.add("kit-picker-results");
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", label);
+  list.hidden = true;
+  status?.setAttribute("role", "status");
+  /** @type {AbortController|undefined} */
+  let pending;
+  /** @type {readonly Option[]} */
+  let matches = [];
+  let active = -1;
+  function close() {
+    pending?.abort();
+    pending = undefined;
+    matches = [];
+    active = -1;
+    list.hidden = true;
+    list.replaceChildren();
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+    if (status) status.textContent = "";
+  }
+  function reset() {
+    input.value = "";
+    close();
+  }
+  /** @param {number} index */
+  function select(index) {
+    const option = matches[index];
+    if (!option) return;
+    reset();
+    onSelect(option);
+  }
+  /** @param {number} index */
+  function highlight(index) {
+    list.children.item(active)?.setAttribute("aria-selected", "false");
+    const next = list.children.item(index);
+    if (!next) return;
+    active = index;
+    next.setAttribute("aria-selected", "true");
+    input.setAttribute("aria-activedescendant", next.id);
+    next.scrollIntoView({ block: "nearest" });
+  }
+  async function refresh() {
+    close();
+    const controller = new AbortController();
+    pending = controller;
+    try {
+      const options = await search(input.value.trim(), controller.signal);
+      if (controller.signal.aborted) return;
+      matches = options;
+      for (const [index, option] of matches.entries()) {
+        const row = doc.createElement("div");
+        row.id = list.id + "-option-" + index;
+        row.setAttribute("role", "option");
+        row.setAttribute("aria-selected", "false");
+        row.append(option.label);
+        if (option.description) {
+          const description = doc.createElement("small");
+          description.textContent = option.description;
+          row.append(description);
+        }
+        row.addEventListener("click", () => select(index));
+        list.append(row);
+      }
+      list.hidden = !matches.length;
+      input.setAttribute("aria-expanded", String(Boolean(matches.length)));
+      if (!matches.length && status) status.textContent = "No matches.";
+    } catch {
+      if (!controller.signal.aborted && status)
+        status.textContent = "Search unavailable. Try again.";
+    }
+  }
+  // Keep mouse selection inside the combobox until click commits the choice.
+  list.addEventListener("mousedown", (event) => event.preventDefault());
+  input.addEventListener("input", refresh);
+  input.addEventListener("focus", refresh);
+  input.addEventListener("blur", close);
+  input.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Escape" && pending) {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (active >= 0) select(active);
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!pending) {
+        void refresh();
+        return;
+      }
+      if (matches.length)
+        highlight(
+          event.key === "ArrowDown"
+            ? Math.min(active + 1, matches.length - 1)
+            : active < 0
+              ? matches.length - 1
+              : Math.max(0, active - 1),
+        );
+    }
+  });
+  return { reset, refresh };
 }
