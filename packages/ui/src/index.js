@@ -1122,8 +1122,9 @@ export function createFilterToolbar(details, { clear, onClear }) {
 
 /** @typedef {{id:string,label:string,description?:string}} PickerOption */
 /** Keep focus in the labelled input as the user searches and navigates results.
+ * @template {PickerOption} Option
  * @param {HTMLElement} container
- * @param {{label:string,search:(query:string,signal:AbortSignal)=>Promise<readonly PickerOption[]>|readonly PickerOption[],onSelect:(option:PickerOption)=>void}} options */
+ * @param {{label:string,search:(query:string,signal:AbortSignal)=>Promise<readonly Option[]>|readonly Option[],onSelect:(option:Option)=>void}} options */
 export function createSearchPicker(container, { label, search, onSelect }) {
   const field = container.querySelector('input[type="search"]');
   const results = container.querySelector("[data-picker-results]");
@@ -1150,7 +1151,7 @@ export function createSearchPicker(container, { label, search, onSelect }) {
   status?.setAttribute("role", "status");
   /** @type {AbortController|undefined} */
   let pending;
-  /** @type {readonly PickerOption[]} */
+  /** @type {readonly Option[]} */
   let matches = [];
   let active = -1;
   function close() {
