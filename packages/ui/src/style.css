@@ -439,7 +439,7 @@ dialog > :last-child {
   padding: 0;
   overflow: hidden;
 }
-.dialog-panel[open],
+.dialog-panel[open]:has(> .dialog-body),
 .dialog-panel > form {
   display: flex;
   flex-direction: column;
