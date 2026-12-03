@@ -428,6 +428,62 @@ export function dismissOnBackdrop(dialog, close) {
   return () => listeners.abort();
 }
 
+/**
+ * Load one private PDF for the lifetime of its owning view. Share the same
+ * object URL between inline viewing and downloading. The caller owns the
+ * authorized request and decides when the original should be fetched.
+ * @param {AbortSignal} signal
+ * @param {(signal: AbortSignal) => Promise<Blob>} read
+ */
+export function createPdfDocument(signal, read) {
+  /** @type {string | undefined} */
+  let url;
+  /** @type {Promise<string> | undefined} */
+  let pending;
+  signal.addEventListener(
+    "abort",
+    () => {
+      if (url) URL.revokeObjectURL(url);
+      url = undefined;
+      pending = undefined;
+    },
+    { once: true },
+  );
+
+  async function load() {
+    signal.throwIfAborted();
+    const blob = await read(signal);
+    if (
+      blob.type !== "application/pdf" ||
+      (await blob.slice(0, 5).text()) !== "%PDF-"
+    )
+      throw new Error("The original document is not a readable PDF.");
+    signal.throwIfAborted();
+    url = URL.createObjectURL(blob);
+    return url;
+  }
+
+  return {
+    url() {
+      signal.throwIfAborted();
+      return (pending ??= load().catch((error) => {
+        pending = undefined;
+        throw error;
+      }));
+    },
+    /** @param {Document} doc @param {string} title */
+    frame(doc, title) {
+      signal.throwIfAborted();
+      if (!url || !doc.defaultView?.navigator.pdfViewerEnabled) return null;
+      const frame = doc.createElement("iframe");
+      frame.title = title;
+      frame.referrerPolicy = "no-referrer";
+      frame.src = url;
+      return frame;
+    },
+  };
+}
+
 /** Apply the busy state while keeping app-owned availability rules explicit.
  * @param {HTMLButtonElement} button @param {boolean} busy @param {boolean} [unavailable]
  */
@@ -679,7 +735,7 @@ export function createAppNavigation(options) {
     if (!normalized || hostPrefix(current.pathname) !== normalized) return;
     if (normalized !== prefix) {
       prefix = normalized;
-      onHostChange?.();
+      refreshLinks();
     }
     const actual = parentPath(current);
     // A delayed properties message cannot roll back a more recent navigation.
@@ -690,12 +746,39 @@ export function createAppNavigation(options) {
       void restorePath(actual);
   }
 
+  /** @type {WeakMap<HTMLAnchorElement, () => Route>} */
+  const boundLinks = new WeakMap();
+  /** @param {HTMLAnchorElement} link @param {() => Route} route */
+  function bindLink(link, route) {
+    if (!boundLinks.has(link)) {
+      link.dataset.kitRouteLink = "";
+      link.addEventListener("click", (event) => {
+        const target = boundLinks.get(link);
+        if (!target || !isPlainNavigationClick(event)) return;
+        event.preventDefault();
+        void go(target(), { opener: link });
+      });
+    }
+    boundLinks.set(link, route);
+    link.href = url(route()).href;
+    return link;
+  }
+
+  function refreshLinks() {
+    for (const link of document.querySelectorAll("a[data-kit-route-link]")) {
+      if (!(link instanceof HTMLAnchorElement)) continue;
+      const route = boundLinks.get(link);
+      if (route) link.href = url(route()).href;
+    }
+    onHostChange?.();
+  }
+
   function attach() {
     if (listening) return;
     listening = true;
     if (parent) {
       prefix = hostPrefix(parent.location.pathname);
-      if (prefix) onHostChange?.();
+      if (prefix) refreshLinks();
       window.addEventListener("message", onMessage);
       parent.addEventListener("popstate", historyChanged);
       parent.addEventListener("hashchange", historyChanged);
@@ -752,6 +835,7 @@ export function createAppNavigation(options) {
     url,
     go,
     backTo,
+    bindLink,
     get prefix() {
       return prefix;
     },

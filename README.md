@@ -90,8 +90,12 @@ the service has not reported one yet. The same semantic `data-tone` colors work
 on `.kit-status-row` and `.kit-status-badge`. Use `button.danger` on the final
 destructive action.
 
-In authenticated web handlers, expand `?v=__HA_KIT_ASSET_ID__` on Kit script and
-stylesheet references with `ha_app_ui::version_asset_links`. Apply
-`asset_cache_control(request_query)` only when returning the embedded Kit script
-or stylesheet. HTML, app data and private media keep app-owned cache policies.
-The fingerprint changes when the embedded Kit bytes change.
+Call `ha_app_ui::build_app_assets("web")` from the app's Cargo build script. It
+expands `?v=__HA_APP_ASSET_ID__` in local asset URLs and
+`?v=__HA_KIT_ASSET_ID__` in Kit URLs. Embed the results with
+`ha_app_ui::web_asset!("app.js")`. The app fingerprint covers its embedded files
+and their Kit dependency, including imports between JavaScript modules. Serve
+these files through the existing authenticated listener. Use
+`cache_control_for(env!("HA_APP_ASSET_ID"), query)` for app assets and
+`asset_cache_control(query)` for the Kit script and stylesheet. HTML, app data,
+and private media keep their own cache policies.

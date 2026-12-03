@@ -34,6 +34,9 @@ jobs:
       - run:
           nix develop --command cargo package -p ha-app-kit-ha --locked
           --allow-dirty
+      - run:
+          nix develop --command cargo package -p ha-app-kit-runtime --locked
+          --allow-dirty
 
   companion:
     name: HA companion
@@ -54,6 +57,8 @@ jobs:
       - run:
           nix develop --command uv run --project packages/ha --frozen ty check
           --error-on-warning
+      - name: Fetch locked workspace dependencies for offline Cargo packaging
+        run: nix develop --command cargo fetch --locked
       - run:
           nix develop --command uv run --project packages/ha --frozen pytest
           packages/ha/tests

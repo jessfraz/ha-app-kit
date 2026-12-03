@@ -14,5 +14,7 @@ pub fn bundler_path() -> PathBuf {
 pub const RUNTIME_FILES: &[(&str, &str)] = &[
     ("__init__.py", include_str!("../ha_app_kit/__init__.py")),
     ("versions.py", include_str!("../ha_app_kit/versions.py")),
+    ("discovery.py", include_str!("../ha_app_kit/discovery.py")),
+    ("origin.py", include_str!("../ha_app_kit/origin.py")),
     ("repairs.py", include_str!("../ha_app_kit/repairs.py")),
 ];
