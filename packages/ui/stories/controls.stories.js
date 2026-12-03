@@ -1,3 +1,5 @@
+import { createStatusFilterGroup } from "../src/index.js";
+
 /** @type {import('@storybook/html-vite').Meta} */
 const meta = { title: "Components/Controls", tags: ["autodocs"] };
 export default meta;
@@ -221,6 +223,46 @@ export const LongForm = {
     dialog.append(form);
     open.addEventListener("click", () => dialog.showModal());
     main.append(heading, open, dialog);
+    return main;
+  },
+};
+
+/** @type {import('@storybook/html-vite').StoryObj} */
+export const StatusFilters = {
+  render: () => {
+    const main = document.createElement("main");
+    const heading = document.createElement("h1");
+    heading.textContent = "Library";
+    const filters = document.createElement("div");
+    const refresh = document.createElement("button");
+    refresh.textContent = "Update count";
+    /** @type {import("../src/index.js").StatusFilter[]} */
+    const items = [
+      { id: "", label: "All", count: null, tone: "neutral" },
+      { id: "ready", label: "Ready", count: 1, tone: "success" },
+      {
+        id: "waiting",
+        label: "Waiting",
+        count: 0,
+        tone: "warning",
+        description: "All sources",
+      },
+    ];
+    let selected = "";
+    const group = createStatusFilterGroup(filters, {
+      label: "Status",
+      onSelect: (id) => {
+        selected = id;
+        items[1].count = 2;
+        group.update(items, selected);
+      },
+    });
+    group.update(items, selected);
+    refresh.addEventListener("click", () => {
+      items[0].count = 2;
+      group.update(items, selected);
+    });
+    main.append(heading, filters, refresh);
     return main;
   },
 };

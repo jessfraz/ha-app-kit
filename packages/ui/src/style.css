@@ -439,6 +439,7 @@ dialog > :last-child {
   padding: 0;
   overflow: hidden;
 }
+.dialog-panel[open],
 .dialog-panel > form {
   display: flex;
   flex-direction: column;
@@ -578,4 +579,105 @@ dialog > :last-child {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+
+:root {
+  --kit-neutral-ink: light-dark(#5f6266, #c1c3c7);
+  --kit-neutral-fill: light-dark(#f0f0ee, #2d3033);
+  --kit-neutral-line: light-dark(#c4c5c2, #64696d);
+  --kit-info-ink: light-dark(#285c97, #adceff);
+  --kit-info-fill: light-dark(#eaf1fb, #20354f);
+  --kit-info-line: light-dark(#95b7e0, #5075a3);
+  --kit-warning-ink: light-dark(#875506, #f0ca78);
+  --kit-warning-fill: light-dark(#fff3d7, #3a2e18);
+  --kit-warning-line: light-dark(#d9b25e, #9a783d);
+  --kit-success-ink: light-dark(#24623b, #a3d8b2);
+  --kit-success-fill: light-dark(#e8f4eb, #20382b);
+  --kit-success-line: light-dark(#8ebc98, #567e60);
+  --kit-danger-ink: light-dark(#a63b3b, #ffa7a7);
+  --kit-danger-fill: light-dark(#fcecec, #47292b);
+  --kit-danger-line: light-dark(#d6a0a0, #9c6567);
+  --kit-partial-ink: light-dark(#73509b, #d4b7ef);
+  --kit-partial-fill: light-dark(#f1eafa, #362b43);
+  --kit-partial-line: light-dark(#baa3d4, #846b9e);
+}
+[data-tone="neutral"] {
+  --status-ink: var(--kit-neutral-ink);
+  --status-fill: var(--kit-neutral-fill);
+  --status-line: var(--kit-neutral-line);
+}
+[data-tone="info"] {
+  --status-ink: var(--kit-info-ink);
+  --status-fill: var(--kit-info-fill);
+  --status-line: var(--kit-info-line);
+}
+[data-tone="warning"] {
+  --status-ink: var(--kit-warning-ink);
+  --status-fill: var(--kit-warning-fill);
+  --status-line: var(--kit-warning-line);
+}
+[data-tone="success"] {
+  --status-ink: var(--kit-success-ink);
+  --status-fill: var(--kit-success-fill);
+  --status-line: var(--kit-success-line);
+}
+[data-tone="danger"] {
+  --status-ink: var(--kit-danger-ink);
+  --status-fill: var(--kit-danger-fill);
+  --status-line: var(--kit-danger-line);
+}
+[data-tone="partial"] {
+  --status-ink: var(--kit-partial-ink);
+  --status-fill: var(--kit-partial-fill);
+  --status-line: var(--kit-partial-line);
+}
+.kit-status-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+button.kit-status-filter {
+  color: var(--status-ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-block-start: 3px solid var(--status-line);
+  min-height: var(--control-size);
+  padding: var(--space-2) var(--space-3);
+}
+button.kit-status-filter[aria-pressed="true"] {
+  background: var(--status-fill);
+  border-color: var(--status-line);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  button.kit-status-filter:not(:disabled):hover {
+    background: var(--status-fill);
+    color: var(--status-ink);
+  }
+}
+.kit-status-description:not([hidden]) {
+  display: block;
+  font-size: 0.85em;
+}
+.kit-status-badge {
+  background: var(--status-fill);
+  color: var(--status-ink);
+  border-radius: var(--control-radius);
+  padding: var(--space-1) var(--space-2);
+  font-weight: 600;
+}
+.kit-status-row {
+  border-inline-start: 3px solid var(--status-line);
+}
+button.danger {
+  background: light-dark(#ad2635, #b82e3e);
+  color: white;
+  border-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  button.danger:not(:disabled):hover {
+    background: light-dark(#92212d, #a82a38);
+    color: white;
+  }
 }
