@@ -1,4 +1,4 @@
-import { createStatusFilterGroup } from "../src/index.js";
+import { createStatusBadge, createStatusFilterGroup } from "../src/index.js";
 
 /** @type {import('@storybook/html-vite').Meta} */
 const meta = { title: "Components/Controls", tags: ["autodocs"] };
@@ -263,6 +263,27 @@ export const StatusFilters = {
       group.update(items, selected);
     });
     main.append(heading, filters, refresh);
+    return main;
+  },
+};
+
+/** @type {import('@storybook/html-vite').StoryObj} */
+export const StatusBadges = {
+  render() {
+    const main = document.createElement("main");
+    const heading = document.createElement("h1");
+    heading.textContent = "Status badges";
+    const badges = document.createElement("div");
+    badges.style.cssText = "display:flex;flex-wrap:wrap;gap:var(--space-2)";
+    badges.append(
+      createStatusBadge("Label created"),
+      createStatusBadge("In transit", "info"),
+      createStatusBadge("Out for delivery", "warning"),
+      createStatusBadge("Delivered", "success"),
+      createStatusBadge("Needs attention", "danger"),
+      createStatusBadge("Partially received", "partial"),
+    );
+    main.append(heading, badges);
     return main;
   },
 };

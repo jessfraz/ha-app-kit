@@ -275,3 +275,51 @@ test("counted filters keep their focus and selection as verified counts arrive",
     "false",
   );
 });
+
+test("status badges and shell conditions share semantic colors", async ({
+  page,
+}) => {
+  /** @param {string} id */
+  const story = (id) =>
+    page.goto(`/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`);
+  await story("components-controls--status-badges");
+  const badges = page.getByRole("main").locator(".kit-status-badge");
+  await expect(badges).toHaveText([
+    "Label created",
+    "In transit",
+    "Out for delivery",
+    "Delivered",
+    "Needs attention",
+    "Partially received",
+  ]);
+  const colors = await badges.evaluateAll((elements) =>
+    elements.map((element) => ({
+      tone: element.dataset.tone,
+      ink: getComputedStyle(element).color,
+      fill: getComputedStyle(element).backgroundColor,
+    })),
+  );
+  expect(colors.map(({ tone }) => tone)).toEqual([
+    "neutral",
+    "info",
+    "warning",
+    "success",
+    "danger",
+    "partial",
+  ]);
+  expect(new Set(colors.map(({ fill }) => fill)).size).toBe(6);
+  const [, , warning, success, danger] = colors;
+  await story("app-shell--stale");
+  await expect(page.getByRole("contentinfo").getByRole("status")).toHaveCSS(
+    "color",
+    warning.ink,
+  );
+  const error = page.getByRole("main").getByRole("status");
+  await expect(error).toHaveCSS("color", danger.ink);
+  await expect(error).toHaveCSS("background-color", danger.fill);
+  await story("app-shell--connected");
+  await expect(page.getByRole("contentinfo").getByRole("status")).toHaveCSS(
+    "color",
+    success.ink,
+  );
+});

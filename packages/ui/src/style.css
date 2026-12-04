@@ -34,10 +34,10 @@
   --accent: #1d1e20;
   --on-accent: #fff;
   --soft: #f0f0ee;
-  --ok: #2c6a45;
-  --ok-soft: #e7f2ea;
-  --warning: #a2401f;
-  --warning-soft: #fbece6;
+  --ok: var(--kit-success-ink);
+  --ok-soft: var(--kit-success-fill);
+  --warning: var(--kit-warning-ink);
+  --warning-soft: var(--kit-warning-fill);
   --focus: #3d6ec9;
   color: var(--ink);
   background: var(--background);
@@ -370,10 +370,13 @@ main {
   font-family: var(--mono);
 }
 .service-status[data-kind="ok"] {
-  color: var(--ok);
+  color: var(--kit-success-ink);
 }
-.service-status:is([data-kind="stale"], [data-kind="error"]) {
-  color: var(--warning);
+.service-status[data-kind="stale"] {
+  color: var(--kit-warning-ink);
+}
+.service-status[data-kind="error"] {
+  color: var(--kit-danger-ink);
 }
 .service-status[data-kind="ok"]::before {
   content: "●" / "";
@@ -391,9 +394,9 @@ main {
   background: var(--paper);
 }
 .notice.error {
-  border-color: var(--warning);
-  color: var(--warning);
-  background: var(--warning-soft);
+  border-color: var(--kit-danger-line);
+  color: var(--kit-danger-ink);
+  background: var(--kit-danger-fill);
 }
 .notice:empty {
   padding: 0;
@@ -482,10 +485,6 @@ dialog > :last-child {
     --accent: #f1f1ef;
     --on-accent: #191b1d;
     --soft: #2c2f31;
-    --ok: #91d2a8;
-    --ok-soft: #203b2c;
-    --warning: #ffb794;
-    --warning-soft: #432e26;
     --focus: #91b8ff;
   }
   .brand-light {

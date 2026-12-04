@@ -87,8 +87,11 @@ HA backups and update entities, with matching release readbacks before restart.
 Use `createStatusFilterGroup(container, { label, onSelect })` for filters with
 counts. Pass ordered items and the selected ID to `update`. A null count means
 the service has not reported one yet. The same semantic `data-tone` colors work
-on `.kit-status-row` and `.kit-status-badge`. Use `button.danger` on the final
-destructive action.
+on `.kit-status-row` and `.kit-status-badge`. Render a passive label with
+`createStatusBadge(label, tone)` using `neutral` (the default), `info`,
+`warning`, `success`, `danger`, or `partial`. A semantic element such as
+`<time>` can use the badge class and `data-tone` directly. Use `button.danger`
+on the final destructive action.
 
 Call `ha_app_ui::build_app_assets("web")` from the app's Cargo build script. It
 expands `?v=__HA_APP_ASSET_ID__` in local asset URLs and
