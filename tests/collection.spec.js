@@ -144,3 +144,51 @@ test("the selected metric border stays visible against its panel", async ({
     }
   }
 });
+
+test("resizing the tab strip reveals the route and preserves manual scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(
+    "/iframe.html?id=app-shell--long-name&viewMode=story&demo_view=settings",
+  );
+  const nav = page.getByRole("navigation", { name: "Mail views" });
+  const current = nav.getByRole("link", { name: "Settings" });
+  const refresh = page.getByRole("button", { name: "Refresh" });
+  await expect(current).toHaveAttribute("aria-current", "page");
+  await page.addStyleTag({
+    content:
+      ".view-switch a { min-width: 132px; } html { overflow-anchor: none; } body { min-height: 200vh; }",
+  });
+  await refresh.focus();
+  await page.evaluate(() => scrollTo(0, 80));
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 568 });
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    expect(
+      await current.evaluate((el) => {
+        const link = el.getBoundingClientRect();
+        const strip = el.closest("nav")?.getBoundingClientRect();
+        return Boolean(
+          strip && link.left >= strip.left - 1 && link.right <= strip.right + 1,
+        );
+      }),
+    ).toBe(true);
+    await expect(refresh).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(80);
+    // Inspecting other tabs must not pull the route back into view.
+    await nav.evaluate((el) => el.scrollTo({ left: 0, behavior: "instant" }));
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    expect(await nav.evaluate((el) => el.scrollLeft)).toBe(0);
+  }
+});
