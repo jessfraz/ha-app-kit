@@ -319,6 +319,20 @@ main {
   gap: 8px;
   margin-bottom: var(--space-6);
 }
+@media (max-width: 640px), (max-height: 480px) {
+  .view-switch {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    gap: var(--space-1);
+    margin-bottom: var(--space-4);
+    padding: 3px;
+  }
+  .view-switch > :is(a, button) {
+    flex: none;
+    white-space: nowrap;
+  }
+}
 .view-switch button,
 .view-switch a {
   display: inline-flex;
@@ -392,6 +406,9 @@ main {
   border: 1px solid var(--line);
   border-radius: var(--control-radius);
   background: var(--paper);
+}
+.notice.warning {
+  border-inline-start: 3px solid var(--kit-warning-line);
 }
 .notice.error {
   border-color: var(--kit-danger-line);
@@ -639,15 +656,12 @@ button.kit-status-filter {
   color: var(--status-ink);
   background: var(--paper);
   border: 1px solid var(--line);
-  border-block-start: 3px solid var(--status-line);
   min-height: var(--control-size);
   padding: var(--space-2) var(--space-3);
 }
 button.kit-status-filter[aria-pressed="true"] {
   background: var(--status-fill);
-  border-color: var(--status-line);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  border-color: var(--status-ink);
 }
 @media (hover: hover) and (pointer: fine) {
   button.kit-status-filter:not(:disabled):hover {
@@ -678,8 +692,7 @@ button.kit-status-filter[aria-pressed="true"] {
   overflow-wrap: anywhere;
 }
 .kit-counted-metrics > button.kit-status-filter[aria-pressed="true"] {
-  box-shadow: inset 0 -3px 0 var(--status-ink);
-  text-decoration: none;
+  border-color: var(--status-ink);
 }
 .kit-counted-metrics .kit-status-count,
 .kit-metric-value {
@@ -704,6 +717,59 @@ button.kit-status-filter[aria-pressed="true"] {
 .kit-metric-note {
   color: var(--muted);
   font-size: 0.9rem;
+}
+.kit-summary-panel {
+  gap: 2px var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--surface-radius);
+  background: var(--paper);
+}
+.kit-summary-panel :is(button.kit-status-filter, .kit-metric) {
+  border: 1px solid transparent;
+  background: transparent;
+  gap: 0;
+  padding: 7px var(--space-3);
+}
+.kit-summary-panel :is(.kit-status-count, .kit-metric-value) {
+  font-size: 1.35rem;
+}
+.kit-summary-panel :is(.kit-status-label, .kit-metric-label) {
+  font-size: 0.875rem;
+}
+.kit-summary-panel button.kit-status-filter[aria-pressed="true"] {
+  background: var(--status-fill);
+  border-color: var(--status-line);
+}
+@media (hover: hover) and (pointer: fine) {
+  .kit-summary-panel button.kit-status-filter:not([aria-pressed="true"]):hover {
+    background: var(--soft);
+  }
+}
+@media (max-width: 640px) {
+  .kit-inline-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+  }
+  .kit-inline-metrics .kit-metric {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .kit-inline-metrics .kit-metric-value {
+    order: -1;
+    font-size: 1rem;
+  }
+  .kit-inline-metrics .kit-metric-label {
+    color: var(--muted);
+  }
+  .kit-inline-metrics .kit-metric-note {
+    flex-basis: 100%;
+  }
 }
 .kit-filter-toolbar {
   display: grid;
@@ -874,7 +940,7 @@ button.kit-status-filter[aria-pressed="true"] {
     display: flex;
     flex-wrap: wrap;
   }
-  .kit-metrics > .kit-metric {
+  .kit-metrics:not(.kit-inline-metrics) > .kit-metric {
     flex: 1 1 calc((100% - var(--space-2)) / 2);
   }
   .kit-filter-fields {

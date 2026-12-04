@@ -17,14 +17,23 @@ export const Preview = {
     title.textContent = "Parcel preview";
     const dialog = document.createElement("dialog");
     dialog.className = "dialog-panel";
-    dialog.setAttribute("aria-label", "Parcel image");
+    dialog.setAttribute("aria-labelledby", "parcel-image-title");
+    const header = document.createElement("div");
+    header.className = "dialog-heading";
+    const name = document.createElement("h2");
+    name.id = "parcel-image-title";
+    name.textContent = "Parcel image";
+    header.append(name);
+    const body = document.createElement("div");
+    body.className = "dialog-body";
     const frame = document.createElement("div");
     frame.style.cssText =
-      "width:min(16rem, 70vw);aspect-ratio:1;display:grid;place-items:center;background:var(--soft)";
+      "max-width:24rem;aspect-ratio:1;margin:var(--space-4) auto 0;display:grid;place-items:center;background:var(--soft)";
     const open = document.createElement("button");
     open.textContent = "Open preview";
     const close = document.createElement("button");
     close.textContent = "Close";
+    close.className = "quiet";
     close.addEventListener("click", () => dialog.close());
     dismissOnBackdrop(dialog, () => dialog.close());
     open.addEventListener("click", () => {
@@ -41,6 +50,7 @@ export const Preview = {
     });
     const refresh = document.createElement("button");
     refresh.textContent = "Reload artwork";
+    refresh.className = "quiet";
     refresh.addEventListener("click", async () => {
       setButtonBusy(refresh, true);
       try {
@@ -52,7 +62,9 @@ export const Preview = {
     dialog.addEventListener("close", () => {
       if (!dialog.open) loader.reset();
     });
-    dialog.append(frame, close);
+    header.append(close);
+    body.append(frame);
+    dialog.append(header, body);
     main.append(title, open, refresh, dialog);
     return main;
   },
@@ -66,6 +78,8 @@ export const Gallery = {
     const heading = document.createElement("h1");
     heading.textContent = "Parcel gallery";
     const cards = document.createElement("section");
+    cards.style.cssText =
+      "display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),14rem));gap:var(--space-4);margin-top:var(--space-4)";
     const first = gallery.frame({ source: artwork, alt: "First parcel" });
     const second = gallery.frame({
       source: null,
@@ -75,6 +89,10 @@ export const Gallery = {
     const move = document.createElement("button");
     move.textContent = "Move first parcel to end";
     move.addEventListener("click", () => cards.append(first));
+    for (const frame of [first, second])
+      frame.style.cssText =
+        "aspect-ratio:1;display:grid;place-items:center;border:1px solid var(--line);border-radius:var(--control-radius);background:var(--paper);padding:var(--space-4)";
+    move.className = "quiet";
     cards.append(first, second);
     main.append(heading, move, cards);
     return main;
