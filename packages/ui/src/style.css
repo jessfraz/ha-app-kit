@@ -324,6 +324,20 @@ main {
     flex-wrap: nowrap;
     overflow-x: auto;
     overscroll-behavior-inline: contain;
+    /* Local covers hide the edge shadows as each end of the strip comes into view. */
+    background-image:
+      linear-gradient(to right, var(--background) 65%, transparent),
+      linear-gradient(to left, var(--background) 65%, transparent),
+      linear-gradient(to right, var(--line), transparent),
+      linear-gradient(to left, var(--line), transparent);
+    background-position: left, right, left, right;
+    background-size:
+      16px 100%,
+      16px 100%,
+      7px 100%,
+      7px 100%;
+    background-repeat: no-repeat;
+    background-attachment: local, local, scroll, scroll;
     gap: var(--space-1);
     margin-bottom: var(--space-4);
     padding: 3px;
@@ -791,6 +805,24 @@ button.kit-status-filter[aria-pressed="true"] {
 .kit-filter-toolbar > button {
   grid-column: 2;
   grid-row: 1;
+  align-self: end;
+}
+@media (max-width: 480px) {
+  .kit-filter-toolbar:has(> .kit-filter-search > button):has(
+      > button:not([hidden])
+    ) {
+    grid-template-columns: auto minmax(0, 1fr);
+    > .kit-filter-search {
+      display: contents;
+    }
+    > .kit-filter-search > :is(label, input) {
+      grid-column: 1 / -1;
+    }
+    > button {
+      grid-row: 2;
+      justify-self: start;
+    }
+  }
 }
 .kit-filter-toolbar > details {
   grid-column: 1 / -1;

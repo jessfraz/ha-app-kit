@@ -132,12 +132,8 @@ export function setNotice(element, message, kind = "status") {
  * @property {string} href
  */
 
-/**
- * Reveal the routed tab within a horizontally scrolling view switch. Moving
- * only the strip preserves the document's scroll position and keyboard focus.
- * @param {HTMLElement} navigation
- */
-export function revealCurrentView(navigation) {
+/** @param {HTMLElement} navigation */
+function scrollToCurrentView(navigation) {
   if (navigation.scrollWidth <= navigation.clientWidth) return;
   const active = navigation.querySelector(
     '[aria-current="page"], [aria-pressed="true"]',
@@ -150,6 +146,41 @@ export function revealCurrentView(navigation) {
       ? link.left - strip.left
       : Math.max(0, link.right - strip.right);
   if (offset) navigation.scrollBy({ left: offset, behavior: "instant" });
+}
+
+/** A tab strip owns its observer for exactly as long as it is in the document. */
+class ViewSwitchObserver extends HTMLElement {
+  #resize = new ResizeObserver(() => {
+    if (this.parentElement) scrollToCurrentView(this.parentElement);
+  });
+
+  connectedCallback() {
+    if (this.parentElement) this.#resize.observe(this.parentElement);
+  }
+
+  disconnectedCallback() {
+    this.#resize.disconnect();
+  }
+}
+
+if (!customElements.get("ha-kit-view-switch-observer")) {
+  customElements.define("ha-kit-view-switch-observer", ViewSwitchObserver);
+}
+
+/**
+ * Reveal the routed tab now and when its strip resizes. Scrolling only the
+ * strip preserves document scroll and focus. Manual swiping remains native.
+ * @param {HTMLElement} navigation
+ */
+export function revealCurrentView(navigation) {
+  if (!navigation.querySelector(":scope > ha-kit-view-switch-observer")) {
+    const observer = navigation.ownerDocument.createElement(
+      "ha-kit-view-switch-observer",
+    );
+    observer.hidden = true;
+    navigation.append(observer);
+  }
+  scrollToCurrentView(navigation);
 }
 
 /**
@@ -191,11 +222,9 @@ export function mountNavigation(navigation, options) {
       if (key === id) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
-    if (navigation.isConnected) revealCurrentView(navigation);
+    revealCurrentView(navigation);
   }
   setActive(options.active);
-  if (!navigation.isConnected)
-    requestAnimationFrame(() => revealCurrentView(navigation));
   return { setActive };
 }
 

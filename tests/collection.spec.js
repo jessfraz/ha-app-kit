@@ -22,6 +22,44 @@ test("counted filters keep selection, and clearing secondary filters returns foc
   await expect(page.getByLabel("Location")).toHaveValue("All locations");
 });
 
+test("active search filters preserve room for the query and align the actions", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-collections--search-filters&viewMode=story",
+  );
+  const field = page.getByRole("searchbox");
+  const search = page.getByRole("button", { name: "Search", exact: true });
+  const clear = page.getByRole("button", {
+    name: "Clear filters",
+    exact: true,
+  });
+  await expect(clear).toBeVisible();
+  for (const width of [320, 390, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [input, submit, reset] = await Promise.all([
+      field.boundingBox(),
+      search.boundingBox(),
+      clear.boundingBox(),
+    ]);
+    if (!input || !submit || !reset)
+      throw new Error("Search controls must be visible");
+    expect(
+      Math.abs(submit.y + submit.height - reset.y - reset.height),
+      `action alignment at ${width}px`,
+    ).toBeLessThanOrEqual(1);
+    expect(
+      input.width,
+      `space to read a sender at ${width}px`,
+    ).toBeGreaterThanOrEqual(180);
+    expect(reset.x + reset.width).toBeLessThanOrEqual(width);
+  }
+  await clear.focus();
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+});
+
 test("equipment picker disambiguates equal names and supports selection and Escape with the keyboard", async ({
   page,
 }) => {
@@ -142,5 +180,53 @@ test("the selected metric border stays visible against its panel", async ({
       });
       expect(contrast).toBeGreaterThanOrEqual(3);
     }
+  }
+});
+
+test("resizing the tab strip reveals the route and preserves manual scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(
+    "/iframe.html?id=app-shell--long-name&viewMode=story&demo_view=settings",
+  );
+  const nav = page.getByRole("navigation", { name: "Mail views" });
+  const current = nav.getByRole("link", { name: "Settings" });
+  const refresh = page.getByRole("button", { name: "Refresh" });
+  await expect(current).toHaveAttribute("aria-current", "page");
+  await page.addStyleTag({
+    content:
+      ".view-switch a { min-width: 132px; } html { overflow-anchor: none; } body { min-height: 200vh; }",
+  });
+  await refresh.focus();
+  await page.evaluate(() => scrollTo(0, 80));
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 568 });
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    expect(
+      await current.evaluate((el) => {
+        const link = el.getBoundingClientRect();
+        const strip = el.closest("nav")?.getBoundingClientRect();
+        return Boolean(
+          strip && link.left >= strip.left - 1 && link.right <= strip.right + 1,
+        );
+      }),
+    ).toBe(true);
+    await expect(refresh).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(80);
+    // Inspecting other tabs must not pull the route back into view.
+    await nav.evaluate((el) => el.scrollTo({ left: 0, behavior: "instant" }));
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    expect(await nav.evaluate((el) => el.scrollLeft)).toBe(0);
   }
 });
