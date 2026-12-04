@@ -1,6 +1,7 @@
 ## 0.1.21
 
-- Increase the contrast of selected metric filters and keep parcel previews visible on short screens.
+- Increase the contrast of selected metric filters and keep parcel previews
+  visible on short screens.
 
 ## 0.1.20
 
