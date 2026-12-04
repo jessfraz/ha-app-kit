@@ -73,3 +73,17 @@ test("reordering a gallery retains the decoded image and its place in the page",
     await original?.dispose();
   }
 });
+
+test("the complete parcel preview fits a short landscape viewport", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/iframe.html?id=components-media--preview&viewMode=story");
+  await page.getByRole("button", { name: "Open preview" }).click();
+  const dialog = page.getByRole("dialog", { name: "Parcel image" });
+  await expect(dialog.getByRole("img", { name: "Parcel" })).toBeVisible();
+  const body = dialog.locator(".dialog-body");
+  expect(
+    await body.evaluate((el) => el.scrollHeight - el.clientHeight),
+  ).toBeLessThanOrEqual(1);
+});

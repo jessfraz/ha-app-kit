@@ -100,3 +100,47 @@ test("four mailbox counts fit within two phone rows", async ({ page }) => {
   );
   expect(rows).toBeLessThanOrEqual(2);
 });
+
+test("the selected metric border stays visible against its panel", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-collections--equipment&viewMode=story",
+  );
+  const panel = page.getByRole("group", { name: "Task status" });
+  /** @type {("light" | "dark")[]} */
+  const schemes = ["light", "dark"];
+  for (const colorScheme of schemes) {
+    await page.emulateMedia({ colorScheme });
+    for (const name of ["2 Active", "0 Overdue"]) {
+      const button = panel.getByRole("button", { name });
+      await button.click();
+      const contrast = await button.evaluate((el) => {
+        const group = el.parentElement;
+        if (!group) throw new Error("Missing filter group");
+        /** @param {string} color */
+        function luminance(color) {
+          const rgb = color.match(/[\d.]+/g);
+          if (!rgb || rgb.length !== 3)
+            throw new Error("Expected an opaque RGB color");
+          const channels = rgb.map(Number).map((channel) => {
+            const srgb = channel / 255;
+            return srgb <= 0.04045
+              ? srgb / 12.92
+              : ((srgb + 0.055) / 1.055) ** 2.4;
+          });
+          return (
+            0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+          );
+        }
+        const border = luminance(getComputedStyle(el).borderTopColor);
+        const surface = luminance(getComputedStyle(group).backgroundColor);
+        return (
+          (Math.max(border, surface) + 0.05) /
+          (Math.min(border, surface) + 0.05)
+        );
+      });
+      expect(contrast).toBeGreaterThanOrEqual(3);
+    }
+  }
+});

@@ -739,7 +739,6 @@ button.kit-status-filter[aria-pressed="true"] {
 }
 .kit-summary-panel button.kit-status-filter[aria-pressed="true"] {
   background: var(--status-fill);
-  border-color: var(--status-line);
 }
 @media (hover: hover) and (pointer: fine) {
   .kit-summary-panel button.kit-status-filter:not([aria-pressed="true"]):hover {
