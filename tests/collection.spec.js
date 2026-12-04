@@ -28,7 +28,11 @@ test("active search filters preserve room for the query and align the actions", 
   await page.goto(
     "/iframe.html?id=components-collections--search-filters&viewMode=story",
   );
-  const field = page.getByRole("searchbox");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+    "Search mail",
+  );
+  const field = main.getByRole("search").getByRole("searchbox");
   const search = page.getByRole("button", { name: "Search", exact: true });
   const clear = page.getByRole("button", {
     name: "Clear filters",

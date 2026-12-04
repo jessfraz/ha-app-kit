@@ -105,6 +105,9 @@ export const MailSummary = {
 /** @type {import('@storybook/html-vite').StoryObj} */
 export const SearchFilters = {
   render() {
+    const main = document.createElement("main");
+    const title = document.createElement("h1");
+    title.textContent = "Search mail";
     const form = document.createElement("form");
     form.className = "kit-filter-toolbar";
     form.setAttribute("role", "search");
@@ -145,6 +148,7 @@ export const SearchFilters = {
     });
     unread.addEventListener("change", update);
     update();
-    return form;
+    main.append(title, form);
+    return main;
   },
 };
