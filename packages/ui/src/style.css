@@ -805,6 +805,24 @@ button.kit-status-filter[aria-pressed="true"] {
 .kit-filter-toolbar > button {
   grid-column: 2;
   grid-row: 1;
+  align-self: end;
+}
+@media (max-width: 480px) {
+  .kit-filter-toolbar:has(> .kit-filter-search > button):has(
+      > button:not([hidden])
+    ) {
+    grid-template-columns: auto minmax(0, 1fr);
+    > .kit-filter-search {
+      display: contents;
+    }
+    > .kit-filter-search > :is(label, input) {
+      grid-column: 1 / -1;
+    }
+    > button {
+      grid-row: 2;
+      justify-self: start;
+    }
+  }
 }
 .kit-filter-toolbar > details {
   grid-column: 1 / -1;

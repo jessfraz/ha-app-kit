@@ -22,6 +22,44 @@ test("counted filters keep selection, and clearing secondary filters returns foc
   await expect(page.getByLabel("Location")).toHaveValue("All locations");
 });
 
+test("active search filters preserve room for the query and align the actions", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-collections--search-filters&viewMode=story",
+  );
+  const field = page.getByRole("searchbox");
+  const search = page.getByRole("button", { name: "Search", exact: true });
+  const clear = page.getByRole("button", {
+    name: "Clear filters",
+    exact: true,
+  });
+  await expect(clear).toBeVisible();
+  for (const width of [320, 390, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [input, submit, reset] = await Promise.all([
+      field.boundingBox(),
+      search.boundingBox(),
+      clear.boundingBox(),
+    ]);
+    if (!input || !submit || !reset)
+      throw new Error("Search controls must be visible");
+    expect(
+      Math.abs(submit.y + submit.height - reset.y - reset.height),
+      `action alignment at ${width}px`,
+    ).toBeLessThanOrEqual(1);
+    expect(
+      input.width,
+      `space to read a sender at ${width}px`,
+    ).toBeGreaterThanOrEqual(180);
+    expect(reset.x + reset.width).toBeLessThanOrEqual(width);
+  }
+  await clear.focus();
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+});
+
 test("equipment picker disambiguates equal names and supports selection and Escape with the keyboard", async ({
   page,
 }) => {

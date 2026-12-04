@@ -101,3 +101,50 @@ export const MailSummary = {
     return main;
   },
 };
+
+/** @type {import('@storybook/html-vite').StoryObj} */
+export const SearchFilters = {
+  render() {
+    const form = document.createElement("form");
+    form.className = "kit-filter-toolbar";
+    form.setAttribute("role", "search");
+    form.innerHTML = `
+      <div class="kit-filter-search">
+        <label>Sender or summary<input type="search" value="Example sender"></label>
+        <button type="submit" class="quiet">Search</button>
+      </div>
+      <button type="button" class="quiet">Clear filters</button>
+      <details><summary>Filters</summary><label><input type="checkbox"> Unread only</label></details>`;
+    const search = form.querySelector('input[type="search"]');
+    const unread = form.querySelector('input[type="checkbox"]');
+    const clear = form.querySelector('button[type="button"]');
+    const details = form.querySelector("details");
+    if (
+      !(search instanceof HTMLInputElement) ||
+      !(unread instanceof HTMLInputElement) ||
+      !(clear instanceof HTMLButtonElement) ||
+      !details
+    )
+      throw new Error("Invalid search filter example.");
+    const toolbar = createFilterToolbar(details, {
+      clear,
+      onClear() {
+        form.reset();
+        search.value = "";
+        update();
+        search.focus();
+      },
+    });
+    const update = () =>
+      toolbar.update(
+        Number(Boolean(search.value.trim())) + Number(unread.checked),
+      );
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      update();
+    });
+    unread.addEventListener("change", update);
+    update();
+    return form;
+  },
+};
