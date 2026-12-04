@@ -1,6 +1,7 @@
 ## 0.1.22
 
-- Keep the selected view visible when its tab strip resizes and align search and action controls on narrow screens.
+- Keep the selected view visible when its tab strip resizes and align search and
+  action controls on narrow screens.
 
 ## 0.1.21
 
