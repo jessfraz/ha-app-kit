@@ -1,3 +1,7 @@
+## 0.1.20
+
+- Give selected status filters one clear cue and keep zero counts neutral.
+
 ## 0.1.19
 
 - Add `createStatusBadge` for passive labels. Shell health and error notices,
