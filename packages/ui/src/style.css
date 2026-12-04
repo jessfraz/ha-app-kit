@@ -940,7 +940,7 @@ button.kit-status-filter[aria-pressed="true"] {
     display: flex;
     flex-wrap: wrap;
   }
-  .kit-metrics > .kit-metric {
+  .kit-metrics:not(.kit-inline-metrics) > .kit-metric {
     flex: 1 1 calc((100% - var(--space-2)) / 2);
   }
   .kit-filter-fields {

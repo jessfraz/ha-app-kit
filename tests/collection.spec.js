@@ -84,3 +84,19 @@ test("narrow navigation keeps enlarged tabs on one reachable row", async ({
   if (!end || !strip) throw new Error("Navigation should be visible");
   expect(end.x + end.width).toBeLessThanOrEqual(strip.x + strip.width + 1);
 });
+
+test("four mailbox counts fit within two phone rows", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(
+    "/iframe.html?id=components-collections--mail-summary&viewMode=story",
+  );
+  const metrics = page
+    .getByRole("region", { name: "Mailbox summary" })
+    .locator(".kit-metric");
+  await expect(metrics).toHaveCount(4);
+  const rows = await metrics.evaluateAll(
+    (items) =>
+      new Set(items.map((item) => item.getBoundingClientRect().top)).size,
+  );
+  expect(rows).toBeLessThanOrEqual(2);
+});
