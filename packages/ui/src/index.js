@@ -966,6 +966,20 @@ export function homeAssistantReviewHost() {
  * @typedef {{id: string, label: string, count: number|null, tone: StatusTone, description?: string}} StatusFilter
  */
 /**
+ * Render a passive status label using the shared semantic palette.
+ * @param {string} label
+ * @param {StatusTone} [tone]
+ * @returns {HTMLSpanElement}
+ */
+export function createStatusBadge(label, tone = "neutral") {
+  const badge = document.createElement("span");
+  badge.className = "kit-status-badge";
+  badge.dataset.tone = tone;
+  badge.textContent = label;
+  return badge;
+}
+
+/**
  * Keep each filter's native button and keyboard focus while counts change.
  * The app owns selection, routing, and the meaning of each count.
  * @param {HTMLElement} container
