@@ -3,7 +3,8 @@ import {
   dismissOnBackdrop,
   setButtonBusy,
 } from "../src/index.js";
-import artwork from "../../ha/icons/png/package-variant-closed/icon.png";
+import artwork from "../../ha/icons/png/package-variant-closed/app-icon.png?no-inline";
+import "./media.css";
 
 /** @type {import('@storybook/html-vite').Meta} */
 export default { title: "Components/Media", tags: ["autodocs"] };
@@ -27,8 +28,7 @@ export const Preview = {
     const body = document.createElement("div");
     body.className = "dialog-body";
     const frame = document.createElement("div");
-    frame.style.cssText =
-      "max-width:24rem;aspect-ratio:1;margin:var(--space-4) auto 0;display:grid;place-items:center;background:var(--soft)";
+    frame.className = "story-preview-frame";
     const open = document.createElement("button");
     open.textContent = "Open preview";
     const close = document.createElement("button");
@@ -65,7 +65,10 @@ export const Preview = {
     header.append(close);
     body.append(frame);
     dialog.append(header, body);
-    main.append(title, open, refresh, dialog);
+    const actions = document.createElement("div");
+    actions.className = "story-media-actions";
+    actions.append(open, refresh);
+    main.append(title, actions, dialog);
     return main;
   },
 };
