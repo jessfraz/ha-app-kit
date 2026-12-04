@@ -174,11 +174,11 @@ dependencies = [
 
 [[package]]
 name = "ha-app-kit-ha"
-version = "0.1.20"
+version = "0.1.21"
 
 [[package]]
 name = "ha-app-kit-runtime"
-version = "0.1.20"
+version = "0.1.21"
 dependencies = [
  "reqwest",
  "schemars",
@@ -190,7 +190,7 @@ dependencies = [
 
 [[package]]
 name = "ha-app-ui"
-version = "0.1.20"
+version = "0.1.21"
 
 [[package]]
 name = "http"
