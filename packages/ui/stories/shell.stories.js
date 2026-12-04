@@ -4,8 +4,10 @@ import { mountAppShell, mountNavigation, setNotice } from "../src/index.js";
 const meta = { title: "App/Shell", tags: ["autodocs"] };
 export default meta;
 
-/** @param {{name?: string, status?: string, error?: boolean}} options */
+/** @param {{name?: string, status?: string, state?: "stale" | "error"}} options */
 function example(options = {}) {
+  const unavailable = options.state === "error";
+  const stale = options.state === "stale";
   const root = document.createElement("div");
   const header = document.createElement("header");
   const main = document.createElement("main");
@@ -53,27 +55,27 @@ function example(options = {}) {
   const notice = document.createElement("p");
   setNotice(
     notice,
-    options.error
-      ? "Mail could not refresh. Previous results are still available."
-      : "",
-    options.error ? "error" : "status",
+    unavailable
+      ? "Mail could not connect. Try refreshing to reconnect."
+      : stale
+        ? "Mail could not refresh. Previous results are still available."
+        : "",
+    unavailable ? "error" : stale ? "warning" : "status",
   );
   const empty = document.createElement("section");
   empty.className = "empty";
   const emptyTitle = document.createElement("h2");
-  emptyTitle.textContent = options.error
-    ? "New mail could not be checked"
-    : "No new mail";
+  emptyTitle.textContent = stale ? "No mail at last sync" : "No new mail";
   const description = document.createElement("p");
   description.className = "muted";
-  description.textContent = options.error
-    ? "The last successful sync did not find any mail. Try refreshing again."
+  description.textContent = stale
+    ? "Refresh to check for new arrivals."
     : "New arrivals will appear here after the next sync.";
   /** @param {string} id */
   function showView(id) {
     heading.textContent =
       id === "settings" ? "Settings" : id === "all" ? "All mail" : "Mailbox";
-    empty.hidden = id === "settings";
+    empty.hidden = unavailable || id === "settings";
   }
   showView(active);
   empty.append(emptyTitle, description);
@@ -82,10 +84,7 @@ function example(options = {}) {
     setNotice(notice, "");
     shell.setStatus("Refresh requested");
   });
-  shell.setStatus(
-    options.status ?? "Up to date",
-    options.error ? "stale" : "ok",
-  );
+  shell.setStatus(options.status ?? "Up to date", options.state ?? "ok");
   return root;
 }
 
@@ -95,10 +94,15 @@ export const Connected = { render: () => example() };
 /** @type {import('@storybook/html-vite').StoryObj} */
 export const Stale = {
   render: () =>
-    example({ status: "Last successful sync: 2 hours ago", error: true }),
+    example({ status: "Last successful sync: 2 hours ago", state: "stale" }),
 };
 
 /** @type {import('@storybook/html-vite').StoryObj} */
 export const LongName = {
   render: () => example({ name: "Property and utility records" }),
+};
+
+/** @type {import('@storybook/html-vite').StoryObj} */
+export const Unavailable = {
+  render: () => example({ status: "Disconnected", state: "error" }),
 };

@@ -236,6 +236,8 @@ export const StatusFilters = {
     const filters = document.createElement("div");
     const refresh = document.createElement("button");
     refresh.textContent = "Update count";
+    refresh.className = "quiet";
+    refresh.style.marginBlockStart = "var(--space-4)";
     /** @type {import("../src/index.js").StatusFilter[]} */
     const items = [
       { id: "", label: "All", count: null, tone: "neutral" },
@@ -260,6 +262,7 @@ export const StatusFilters = {
     group.update(items, selected);
     refresh.addEventListener("click", () => {
       items[0].count = 2;
+      items[2].count = 1;
       group.update(items, selected);
     });
     main.append(heading, filters, refresh);

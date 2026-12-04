@@ -314,6 +314,9 @@ test("status badges and shell conditions share semantic colors", async ({
     "color",
     warning.ink,
   );
+  const notice = page.getByRole("main").getByRole("status");
+  await expect(notice).toHaveCSS("border-inline-start-width", "3px");
+  await story("app-shell--unavailable");
   const error = page.getByRole("main").getByRole("status");
   await expect(error).toHaveCSS("color", danger.ink);
   await expect(error).toHaveCSS("background-color", danger.fill);
@@ -322,4 +325,21 @@ test("status badges and shell conditions share semantic colors", async ({
     "color",
     success.ink,
   );
+});
+
+test("zero status counts stay neutral until a matching item appears", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-controls--status-filters&viewMode=story",
+  );
+  const group = page.getByRole("group", { name: "Status" });
+  const all = group.getByRole("button", { name: "All", exact: true });
+  const zero = group.getByRole("button", { name: "Waiting (0) All sources" });
+  const neutral = await all.evaluate((el) => getComputedStyle(el).color);
+  await expect(zero).toHaveCSS("color", neutral);
+  await page.getByRole("button", { name: "Update count" }).click();
+  await expect(
+    group.getByRole("button", { name: "Waiting (1) All sources" }),
+  ).not.toHaveCSS("color", neutral);
 });

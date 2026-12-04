@@ -110,11 +110,12 @@ export function mountAppShell(options) {
 /**
  * @param {HTMLElement} element
  * @param {string} message
- * @param {'status' | 'error'} [kind]
+ * @param {'status' | 'warning' | 'error'} [kind]
  */
 export function setNotice(element, message, kind = "status") {
   element.classList.add("notice");
   element.classList.toggle("error", kind === "error");
+  element.classList.toggle("warning", kind === "warning");
   // Keep a stable, mounted live region. Blocking failures use a separate
   // app-owned alert rather than changing this region's role mid-announcement.
   element.setAttribute("role", "status");
@@ -130,6 +131,26 @@ export function setNotice(element, message, kind = "status") {
  * @property {string} label
  * @property {string} href
  */
+
+/**
+ * Reveal the routed tab within a horizontally scrolling view switch. Moving
+ * only the strip preserves the document's scroll position and keyboard focus.
+ * @param {HTMLElement} navigation
+ */
+export function revealCurrentView(navigation) {
+  if (navigation.scrollWidth <= navigation.clientWidth) return;
+  const active = navigation.querySelector(
+    '[aria-current="page"], [aria-pressed="true"]',
+  );
+  if (!active) return;
+  const strip = navigation.getBoundingClientRect();
+  const link = active.getBoundingClientRect();
+  const offset =
+    link.left < strip.left
+      ? link.left - strip.left
+      : Math.max(0, link.right - strip.right);
+  if (offset) navigation.scrollBy({ left: offset, behavior: "instant" });
+}
 
 /**
  * Native navigation links retain modified-click/open-in-new-tab behavior.
@@ -170,8 +191,11 @@ export function mountNavigation(navigation, options) {
       if (key === id) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
+    if (navigation.isConnected) revealCurrentView(navigation);
   }
   setActive(options.active);
+  if (!navigation.isConnected)
+    requestAnimationFrame(() => revealCurrentView(navigation));
   return { setActive };
 }
 
@@ -1051,7 +1075,8 @@ export function createStatusFilterGroup(
       const extra = item.description ?? "";
       if (description.textContent !== extra) description.textContent = extra;
       description.hidden = !extra;
-      button.dataset.tone = item.tone;
+      button.dataset.tone =
+        item.count === null || item.count === 0 ? "neutral" : item.tone;
       button.setAttribute("aria-pressed", String(item.id === selected));
       const next = container.children.item(index++);
       if (button !== next) container.insertBefore(button, next);

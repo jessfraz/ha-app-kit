@@ -14,7 +14,7 @@ export const Equipment = {
   render() {
     const page = document.createElement("main");
     page.innerHTML = `<h1>Equipment</h1>
-      <div class="counts"></div>
+      <div class="counts kit-summary-panel"></div>
       <div class="statistics"></div>
       <form class="kit-filter-toolbar"><details><summary>Filters</summary><div class="kit-filter-fields"><label>Location <select><option>All locations</option><option>Workshop</option></select></label></div></details><button type="button" class="quiet" hidden>Clear filters</button></form>
       <section class="picker"><label>Link equipment<input type="search"></label><div id="equipment-options" data-picker-results></div><p data-picker-status></p></section>
@@ -79,5 +79,25 @@ export const Equipment = {
       },
     });
     return page;
+  },
+};
+
+/** @type {import('@storybook/html-vite').StoryObj} */
+export const MailSummary = {
+  render() {
+    const main = document.createElement("main");
+    const title = document.createElement("h1");
+    title.textContent = "Mailbox";
+    const summary = document.createElement("section");
+    summary.setAttribute("aria-label", "Mailbox summary");
+    summary.className = "kit-inline-metrics";
+    createMetricGroup(summary).update([
+      { id: "mail", label: "Mail items", value: 12 },
+      { id: "unread", label: "Unread", value: 3 },
+      { id: "ready", label: "Scans ready", value: 2 },
+      { id: "processing", label: "Scanning", value: 0 },
+    ]);
+    main.append(title, summary);
+    return main;
   },
 };

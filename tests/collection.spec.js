@@ -60,3 +60,27 @@ test("a single dashboard metric uses the available phone width", async ({
   const card = await tile.boundingBox();
   expect(card?.width).toBe(bounds?.width);
 });
+
+test("narrow navigation keeps enlarged tabs on one reachable row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/iframe.html?id=app-shell--long-name&viewMode=story");
+  const nav = page.getByRole("navigation", { name: "Mail views" });
+  await nav.evaluate((el) => (el.style.fontSize = "24px"));
+  await page.addStyleTag({ content: ".view-switch a { font-size: inherit; }" });
+  const first = nav.getByRole("link", { name: "Mail", exact: true });
+  const last = nav.getByRole("link", { name: "Settings" });
+  await first.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(last).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(last).toHaveAttribute("aria-current", "page");
+  const start = await first.boundingBox(),
+    end = await last.boundingBox(),
+    strip = await nav.boundingBox();
+  expect(start?.y).toBe(end?.y);
+  if (!end || !strip) throw new Error("Navigation should be visible");
+  expect(end.x + end.width).toBeLessThanOrEqual(strip.x + strip.width + 1);
+});
