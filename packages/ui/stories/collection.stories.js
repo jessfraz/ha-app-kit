@@ -164,3 +164,37 @@ export const SearchFilters = {
     return main;
   },
 };
+
+/** @type {import('@storybook/html-vite').StoryObj} */
+export const BillLedger = {
+  render() {
+    const main = document.createElement("main");
+    main.innerHTML = `
+      <h1>Bills</h1>
+      <section class="kit-lead" aria-labelledby="outstanding-bill">
+        <p class="muted">Fieldwater Electric</p>
+        <h2 id="outstanding-bill" class="kit-lead-title">$84.20 due April 21</h2>
+        <details>
+          <summary>Statement details</summary>
+          <dl class="kit-detail-list">
+            <dt>Electricity service</dt><dd>$66.00</dd>
+            <dt>Delivery and fees</dt><dd>$18.20</dd>
+          </dl>
+        </details>
+      </section>
+      <section aria-label="Previous statements">
+        <h2>Previous statements</h2>
+        <ul class="kit-ledger">
+          <li class="kit-ledger-row">
+            <span>March statement</span>
+            <span class="kit-ledger-value">$79.65</span>
+          </li>
+          <li class="kit-ledger-row">
+            <span>February statement</span>
+            <span class="kit-ledger-value">$91.20</span>
+          </li>
+        </ul>
+      </section>`;
+    return main;
+  },
+};
