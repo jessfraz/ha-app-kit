@@ -1,3 +1,9 @@
+## 0.1.23
+
+- Show why an action is unavailable, let people remove individual active
+  filters, and display activity totals separately from filter buttons. The Form
+  example demonstrates how saving enables reconnecting.
+
 ## 0.1.22
 
 - Keep the selected view visible when its tab strip resizes and align search and
