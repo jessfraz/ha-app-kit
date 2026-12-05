@@ -76,6 +76,15 @@ checkboxes, radio buttons, and status indicators retain their familiar shapes.
 Validate phone, tablet, and desktop layouts in both orientations, light and dark
 themes, and keyboard navigation.
 
+Use `kit-lead` with `kit-lead-title` for a real record that merits attention in
+the current view. Use `kit-ledger` and `kit-ledger-row` to group comparable
+records with dividers and tabular numbers. Give a trailing amount
+`kit-ledger-value` to align it beside its label on phones and desktops. Rows can
+retain their existing links, headings, and layout. Display headings use
+`--font-display`, controls and dense record labels use `--font-ui`, and
+identifiers use `--font-mono`. The Bill Ledger story shows both patterns
+together.
+
 Other shared Rust, Python, Nix, and workflow code belongs here when existing
 apps demonstrate a common contract. There is no shared application database or
 universal domain model.
