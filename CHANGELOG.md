@@ -1,3 +1,9 @@
+## 0.1.24
+
+- Use warm surfaces, serif headings, and restrained teal actions across apps.
+  Add shared lead-record and ledger styles for pages that need a focal point or
+  dense, scannable data.
+
 ## 0.1.23
 
 - Show why an action is unavailable, let people remove individual active
