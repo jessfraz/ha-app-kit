@@ -106,6 +106,15 @@ test("required form choice enables its action", async ({ page }) => {
   await expect(save).toBeEnabled();
   await expect(hint).toBeHidden();
   await expect(save).toHaveAccessibleDescription("");
+  const reconnect = page.getByRole("button", { name: "Reconnect" });
+  await expect(reconnect).toBeDisabled();
+  await expect(reconnect).toHaveAccessibleDescription(
+    "Save this connection first.",
+  );
+  await save.click();
+  await expect(reconnect).toBeEnabled();
+  await reconnect.click();
+  await expect(page.getByRole("status")).toHaveText("Reconnected.");
   const enabledBackground = await page
     .getByLabel("Mailbox")
     .evaluate((field) => getComputedStyle(field).backgroundColor);

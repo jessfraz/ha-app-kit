@@ -56,7 +56,6 @@ export const Form = {
     }
     select.addEventListener("change", updateSave);
     updateSave();
-    form.addEventListener("submit", (event) => event.preventDefault());
     const checkbox = document.createElement("label");
     const check = document.createElement("input");
     check.type = "checkbox";
@@ -82,24 +81,37 @@ export const Form = {
     const textarea = document.createElement("textarea");
     textarea.rows = 3;
     notes.append(document.createTextNode("Notes"), textarea);
-    const disabledSecondary = document.createElement("button");
-    disabledSecondary.type = "button";
-    disabledSecondary.className = "quiet";
-    disabledSecondary.textContent = "Reconnect";
+    const reconnect = document.createElement("button");
+    reconnect.type = "button";
+    reconnect.className = "quiet";
+    reconnect.textContent = "Reconnect";
     const reconnectHint = document.createElement("small");
     reconnectHint.id = "reconnect-hint";
     reconnectHint.className = "muted";
     setActionAvailability(
-      disabledSecondary,
+      reconnect,
       reconnectHint,
-      "Connect a provider account to enable Reconnect.",
+      "Save this connection first.",
     );
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.hidden = true;
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!select.value) return;
+      setActionAvailability(reconnect, reconnectHint, null);
+      status.hidden = false;
+      status.textContent = "Connection saved.";
+    });
+    reconnect.addEventListener("click", () => {
+      status.textContent = "Reconnected.";
+    });
     const saveAction = document.createElement("div");
     saveAction.className = "kit-action-with-hint";
     saveAction.append(saveHint, save);
     const reconnectAction = document.createElement("div");
     reconnectAction.className = "kit-action-with-hint";
-    reconnectAction.append(reconnectHint, disabledSecondary);
+    reconnectAction.append(reconnectHint, reconnect);
     form.append(
       label,
       account,
@@ -109,6 +121,7 @@ export const Form = {
       requirements,
       saveAction,
       reconnectAction,
+      status,
     );
     main.append(heading, form);
     return main;
