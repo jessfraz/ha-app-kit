@@ -552,7 +552,9 @@ export function setActionAvailability(button, hint, reason) {
   if (hint.textContent !== (reason ?? "")) hint.textContent = reason ?? "";
 
   const descriptions = new Set(
-    (button.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean),
+    (button.getAttribute("aria-describedby") ?? "")
+      .split(/\s+/)
+      .filter(Boolean),
   );
   if (unavailable) descriptions.add(hint.id);
   else descriptions.delete(hint.id);
@@ -1198,19 +1200,79 @@ export function createMetricGroup(container) {
   return { update };
 }
 
+/** @typedef {{id:string, label:string}} ActiveFilter */
+
+/** @param {HTMLDetailsElement} details @param {HTMLElement} summary
+ * @param {(id:string)=>void} onRemove */
+function createActiveFilters(details, summary, onRemove) {
+  const doc = details.ownerDocument;
+  const group = doc.createElement("div");
+  group.className = "kit-active-filters";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Active filters");
+  group.hidden = true;
+  details.after(group);
+
+  /** @type {Map<string, HTMLButtonElement>} */
+  const buttons = new Map();
+  /** @param {readonly ActiveFilter[]} filters */
+  return function update(filters) {
+    const ids = new Set(filters.map((filter) => filter.id));
+    if (ids.size !== filters.length)
+      throw new TypeError("Active filter IDs must be unique.");
+    const focused = doc.activeElement;
+    const focusIndex = [...group.children].findIndex((el) => el === focused);
+    for (const [id, button] of buttons) {
+      if (!ids.has(id)) {
+        button.remove();
+        buttons.delete(id);
+      }
+    }
+    for (const [index, { id, label }] of filters.entries()) {
+      let button = buttons.get(id);
+      if (!button) {
+        button = doc.createElement("button");
+        button.type = "button";
+        button.addEventListener("click", () => onRemove(id));
+        buttons.set(id, button);
+      }
+      if (button.textContent !== label) {
+        button.textContent = label;
+        button.setAttribute("aria-label", `Remove ${label}`);
+      }
+      const next = group.children.item(index);
+      if (next !== button) group.insertBefore(button, next);
+    }
+    group.hidden = filters.length === 0;
+    if (focusIndex >= 0 && focused !== doc.activeElement) {
+      const next = group.children.item(
+        Math.min(focusIndex, filters.length - 1),
+      );
+      const target = focused?.isConnected ? focused : next;
+      (target instanceof HTMLButtonElement ? target : summary).focus({
+        preventScroll: true,
+      });
+    }
+  };
+}
+
 /** @param {HTMLDetailsElement} details
- * @param {{clear:HTMLButtonElement,onClear:()=>void}} options */
-export function createFilterToolbar(details, { clear, onClear }) {
+ * @param {{clear:HTMLButtonElement,onClear:()=>void,onRemove?:(id:string)=>void}} options */
+export function createFilterToolbar(details, { clear, onClear, onRemove }) {
   const element = details.querySelector("summary");
   if (!element) throw new TypeError("The filter disclosure needs a summary.");
   const summary = element;
   const label = summary.textContent.trim() || "Filters";
+  const updateChips =
+    onRemove && createActiveFilters(details, summary, onRemove);
   details.open =
     details.ownerDocument.defaultView?.matchMedia("(min-width: 601px)")
       .matches ?? false;
   clear.addEventListener("click", onClear);
-  /** @param {number} activeCount */
-  function update(activeCount) {
+  /** @param {number|readonly ActiveFilter[]} active */
+  function update(active) {
+    const activeCount = typeof active === "number" ? active : active.length;
+    updateChips?.(typeof active === "number" ? [] : active);
     const text = activeCount ? `${label} (${activeCount})` : label;
     if (summary.textContent !== text) summary.textContent = text;
     if (!activeCount && clear === clear.ownerDocument.activeElement)

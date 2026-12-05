@@ -129,21 +129,33 @@ export const SearchFilters = {
       !details
     )
       throw new Error("Invalid search filter example.");
+    let query = search.value;
     const toolbar = createFilterToolbar(details, {
       clear,
       onClear() {
         form.reset();
         search.value = "";
+        query = "";
         update();
         search.focus();
       },
+      onRemove(id) {
+        if (id === "query") {
+          if (search.value.trim() === query) search.value = "";
+          query = "";
+        } else if (id === "unread") unread.checked = false;
+        update();
+      },
     });
-    const update = () =>
-      toolbar.update(
-        Number(Boolean(search.value.trim())) + Number(unread.checked),
-      );
+    const update = () => {
+      const filters = [];
+      if (query) filters.push({ id: "query", label: `Search: ${query}` });
+      if (unread.checked) filters.push({ id: "unread", label: "Unread only" });
+      toolbar.update(filters);
+    };
     form.addEventListener("submit", (event) => {
       event.preventDefault();
+      query = search.value.trim();
       update();
     });
     unread.addEventListener("change", update);

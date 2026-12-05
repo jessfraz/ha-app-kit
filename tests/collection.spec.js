@@ -244,3 +244,39 @@ test("resizing the tab strip reveals the route and preserves manual scrolling", 
     expect(await nav.evaluate((el) => el.scrollLeft)).toBe(0);
   }
 });
+
+test("each active filter remains readable and removable with the disclosure closed", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(
+    "/iframe.html?id=components-collections--search-filters&viewMode=story",
+  );
+  const query = "Example".repeat(18);
+  const field = page.getByRole("searchbox");
+  await field.fill(query);
+  await field.press("Enter");
+  const summary = page.locator("summary");
+  await summary.click();
+  await page.getByLabel("Unread only").check();
+  await summary.click();
+
+  const filters = page.getByRole("group", { name: "Active filters" });
+  const sender = filters.getByRole("button", {
+    name: `Remove Search: ${query}`,
+  });
+  const unread = filters.getByRole("button", { name: "Remove Unread only" });
+  await expect(sender).toBeInViewport({ ratio: 1 });
+  expect(
+    await sender.evaluate((button) => button.scrollWidth <= button.clientWidth),
+  ).toBe(true);
+  await sender.focus();
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveValue("");
+  await expect(summary).toHaveText("Filters (1)");
+  await expect(unread).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(filters).toBeHidden();
+  await expect(summary).toHaveText("Filters");
+  await expect(summary).toBeFocused();
+});
