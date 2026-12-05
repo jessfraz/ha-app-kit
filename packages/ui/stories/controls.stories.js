@@ -1,4 +1,8 @@
-import { createStatusBadge, createStatusFilterGroup } from "../src/index.js";
+import {
+  createStatusBadge,
+  createStatusFilterGroup,
+  setActionAvailability,
+} from "../src/index.js";
 
 /** @type {import('@storybook/html-vite').Meta} */
 const meta = { title: "Components/Controls", tags: ["autodocs"] };
@@ -35,15 +39,23 @@ export const Form = {
     const summary = document.createElement("summary");
     summary.textContent = "Connection requirements";
     const help = document.createElement("p");
-    help.textContent = "Choose a mailbox before saving the connection.";
+    help.textContent = "The mailbox stays linked to this provider account.";
     requirements.append(summary, help);
     const save = document.createElement("button");
     save.type = "submit";
     save.textContent = "Save";
-    save.disabled = true;
-    select.addEventListener("change", () => {
-      save.disabled = select.value === "";
-    });
+    const saveHint = document.createElement("small");
+    saveHint.id = "save-hint";
+    saveHint.className = "muted";
+    function updateSave() {
+      setActionAvailability(
+        save,
+        saveHint,
+        select.value ? null : "Choose a mailbox to enable Save.",
+      );
+    }
+    select.addEventListener("change", updateSave);
+    updateSave();
     form.addEventListener("submit", (event) => event.preventDefault());
     const checkbox = document.createElement("label");
     const check = document.createElement("input");
@@ -74,7 +86,20 @@ export const Form = {
     disabledSecondary.type = "button";
     disabledSecondary.className = "quiet";
     disabledSecondary.textContent = "Reconnect";
-    disabledSecondary.disabled = true;
+    const reconnectHint = document.createElement("small");
+    reconnectHint.id = "reconnect-hint";
+    reconnectHint.className = "muted";
+    setActionAvailability(
+      disabledSecondary,
+      reconnectHint,
+      "Connect a provider account to enable Reconnect.",
+    );
+    const saveAction = document.createElement("div");
+    saveAction.className = "kit-action-with-hint";
+    saveAction.append(saveHint, save);
+    const reconnectAction = document.createElement("div");
+    reconnectAction.className = "kit-action-with-hint";
+    reconnectAction.append(reconnectHint, disabledSecondary);
     form.append(
       label,
       account,
@@ -82,8 +107,8 @@ export const Form = {
       group,
       notes,
       requirements,
-      save,
-      disabledSecondary,
+      saveAction,
+      reconnectAction,
     );
     main.append(heading, form);
     return main;

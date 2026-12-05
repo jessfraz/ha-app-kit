@@ -537,6 +537,30 @@ export function createPdfDocument(signal, read) {
   };
 }
 
+/**
+ * Keep the visible reason and the accessible description in sync. A null
+ * reason enables the action. The caller owns the prerequisite and the hint ID.
+ * @param {HTMLButtonElement} button
+ * @param {HTMLElement} hint
+ * @param {string | null} reason
+ */
+export function setActionAvailability(button, hint, reason) {
+  if (!hint.id) throw new TypeError("The action hint needs an ID.");
+  const unavailable = reason !== null;
+  button.disabled = unavailable;
+  hint.hidden = !unavailable;
+  if (hint.textContent !== (reason ?? "")) hint.textContent = reason ?? "";
+
+  const descriptions = new Set(
+    (button.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean),
+  );
+  if (unavailable) descriptions.add(hint.id);
+  else descriptions.delete(hint.id);
+  if (descriptions.size)
+    button.setAttribute("aria-describedby", [...descriptions].join(" "));
+  else button.removeAttribute("aria-describedby");
+}
+
 /** Apply the busy state while keeping app-owned availability rules explicit.
  * @param {HTMLButtonElement} button @param {boolean} busy @param {boolean} [unavailable]
  */

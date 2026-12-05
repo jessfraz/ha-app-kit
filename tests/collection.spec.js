@@ -88,19 +88,29 @@ test("equipment picker disambiguates equal names and supports selection and Esca
   await expect(input).toHaveAttribute("aria-expanded", "false");
 });
 
-test("a single dashboard metric uses the available phone width", async ({
+test("queue filters take keyboard focus and passive totals stay inline", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(
     "/iframe.html?id=components-collections--equipment&viewMode=story",
   );
-  const group = page.locator(".statistics");
-  const tile = group.locator(".kit-metric");
-  await expect(tile).toBeVisible();
-  const bounds = await group.boundingBox();
-  const card = await tile.boundingBox();
-  expect(card?.width).toBe(bounds?.width);
+  const overdue = page.getByRole("button", { name: "0 Overdue" });
+  const label = page.getByText("Completions recorded", { exact: true });
+  const value = page.getByText("9", { exact: true });
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(label).toBeVisible();
+    const number = await value.boundingBox();
+    const caption = await label.boundingBox();
+    if (!number || !caption) throw new Error("Missing completion count");
+    expect(number.x + number.width).toBeLessThanOrEqual(caption.x);
+    expect(caption.y).toBeLessThan(number.y + number.height);
+    await overdue.focus();
+    await overdue.press("Space");
+    await expect(overdue).toHaveAttribute("aria-pressed", "true");
+    await overdue.press("Tab");
+    await expect(page.getByText("Filters", { exact: true })).toBeFocused();
+  }
 });
 
 test("narrow navigation keeps enlarged tabs on one reachable row", async ({

@@ -15,7 +15,7 @@ export const Equipment = {
     const page = document.createElement("main");
     page.innerHTML = `<h1>Equipment</h1>
       <div class="counts kit-summary-panel"></div>
-      <div class="statistics"></div>
+      <div class="statistics kit-inline-metrics"></div>
       <form class="kit-filter-toolbar"><details><summary>Filters</summary><div class="kit-filter-fields"><label>Location <select><option>All locations</option><option>Workshop</option></select></label></div></details><button type="button" class="quiet" hidden>Clear filters</button></form>
       <section class="picker"><label>Link equipment<input type="search"></label><div id="equipment-options" data-picker-results></div><p data-picker-status></p></section>
       <p class="selection" role="status"></p>`;
