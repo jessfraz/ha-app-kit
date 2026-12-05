@@ -1,4 +1,8 @@
-import { createStatusBadge, createStatusFilterGroup } from "../src/index.js";
+import {
+  createStatusBadge,
+  createStatusFilterGroup,
+  setActionAvailability,
+} from "../src/index.js";
 
 /** @type {import('@storybook/html-vite').Meta} */
 const meta = { title: "Components/Controls", tags: ["autodocs"] };
@@ -35,16 +39,23 @@ export const Form = {
     const summary = document.createElement("summary");
     summary.textContent = "Connection requirements";
     const help = document.createElement("p");
-    help.textContent = "Choose a mailbox before saving the connection.";
+    help.textContent = "The mailbox stays linked to this provider account.";
     requirements.append(summary, help);
     const save = document.createElement("button");
     save.type = "submit";
     save.textContent = "Save";
-    save.disabled = true;
-    select.addEventListener("change", () => {
-      save.disabled = select.value === "";
-    });
-    form.addEventListener("submit", (event) => event.preventDefault());
+    const saveHint = document.createElement("small");
+    saveHint.id = "save-hint";
+    saveHint.className = "muted";
+    function updateSave() {
+      setActionAvailability(
+        save,
+        saveHint,
+        select.value ? null : "Choose a mailbox to enable Save.",
+      );
+    }
+    select.addEventListener("change", updateSave);
+    updateSave();
     const checkbox = document.createElement("label");
     const check = document.createElement("input");
     check.type = "checkbox";
@@ -70,11 +81,37 @@ export const Form = {
     const textarea = document.createElement("textarea");
     textarea.rows = 3;
     notes.append(document.createTextNode("Notes"), textarea);
-    const disabledSecondary = document.createElement("button");
-    disabledSecondary.type = "button";
-    disabledSecondary.className = "quiet";
-    disabledSecondary.textContent = "Reconnect";
-    disabledSecondary.disabled = true;
+    const reconnect = document.createElement("button");
+    reconnect.type = "button";
+    reconnect.className = "quiet";
+    reconnect.textContent = "Reconnect";
+    const reconnectHint = document.createElement("small");
+    reconnectHint.id = "reconnect-hint";
+    reconnectHint.className = "muted";
+    setActionAvailability(
+      reconnect,
+      reconnectHint,
+      "Save this connection first.",
+    );
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.hidden = true;
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!select.value) return;
+      setActionAvailability(reconnect, reconnectHint, null);
+      status.hidden = false;
+      status.textContent = "Connection saved.";
+    });
+    reconnect.addEventListener("click", () => {
+      status.textContent = "Reconnected.";
+    });
+    const saveAction = document.createElement("div");
+    saveAction.className = "kit-action-with-hint";
+    saveAction.append(saveHint, save);
+    const reconnectAction = document.createElement("div");
+    reconnectAction.className = "kit-action-with-hint";
+    reconnectAction.append(reconnectHint, reconnect);
     form.append(
       label,
       account,
@@ -82,8 +119,9 @@ export const Form = {
       group,
       notes,
       requirements,
-      save,
-      disabledSecondary,
+      saveAction,
+      reconnectAction,
+      status,
     );
     main.append(heading, form);
     return main;

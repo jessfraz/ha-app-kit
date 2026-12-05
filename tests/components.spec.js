@@ -93,9 +93,28 @@ test("required form choice enables its action", async ({ page }) => {
   await page.goto(
     "/iframe.html?id=components-controls--form&viewMode=story&globals=a11y.manual:!true",
   );
-  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  const hint = page.getByText("Choose a mailbox to enable Save.", {
+    exact: true,
+  });
+  await expect(save).toBeDisabled();
+  await expect(hint).toBeVisible();
+  await expect(save).toHaveAccessibleDescription(
+    "Choose a mailbox to enable Save.",
+  );
   await page.getByLabel("Mailbox").selectOption("example");
-  await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
+  await expect(save).toBeEnabled();
+  await expect(hint).toBeHidden();
+  await expect(save).toHaveAccessibleDescription("");
+  const reconnect = page.getByRole("button", { name: "Reconnect" });
+  await expect(reconnect).toBeDisabled();
+  await expect(reconnect).toHaveAccessibleDescription(
+    "Save this connection first.",
+  );
+  await save.click();
+  await expect(reconnect).toBeEnabled();
+  await reconnect.click();
+  await expect(page.getByRole("status")).toHaveText("Reconnected.");
   const enabledBackground = await page
     .getByLabel("Mailbox")
     .evaluate((field) => getComputedStyle(field).backgroundColor);
@@ -111,7 +130,7 @@ test("required form choice enables its action", async ({ page }) => {
   await requirements.focus();
   await page.keyboard.press("Enter");
   await expect(
-    page.getByText("Choose a mailbox before saving the connection."),
+    page.getByText("The mailbox stays linked to this provider account."),
   ).toBeVisible();
 });
 
