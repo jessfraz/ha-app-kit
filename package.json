@@ -20,7 +20,7 @@
     "@storybook/addon-docs": "11.0.2",
     "@storybook/html-vite": "11.0.2",
     "@types/node": "^26.6.6",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "storybook": "11.0.2",
     "typescript": "~7.0.2",
     "vite": "^8.4.1"
