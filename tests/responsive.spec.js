@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -5,6 +6,93 @@ import AxeBuilder from "@axe-core/playwright";
 const themes = ["light", "dark"];
 
 for (const theme of themes) {
+  test(`ingress keeps navigation and the first record on screen in ${theme}`, async ({
+    page,
+  }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    const base = "/api/hassio_ingress/example/";
+    const origin = testInfo.project.use.baseURL;
+    await page.route(origin + "/app/example", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>body{margin:0}header{height:40px}iframe{display:block;width:100%;height:calc(100dvh - 40px);border:0}</style>
+        <header>Example</header><iframe title="Example" src="${base}"></iframe>`,
+      }),
+    );
+    await page.route(origin + base + "**", (route) => {
+      const path = new URL(route.request().url()).pathname.slice(base.length);
+      if (path === "style.css" || path === "index.js")
+        return route.fulfill({
+          contentType: path.endsWith("js") ? "text/javascript" : "text/css",
+          body: readFileSync(
+            new URL("../packages/ui/src/" + path, import.meta.url),
+          ),
+        });
+      return route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html>
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <link rel="stylesheet" href="style.css">
+        <header><button>Refresh</button></header>
+        <main><nav></nav><h1>Inventory</h1><article class="kit-lead">Example lamp</article></main>
+        <footer></footer>
+        <script type="module">
+          import {mountAppShell,mountNavigation} from "./index.js";
+          const find=tag=>document.querySelector(tag);
+          const refresh=find("button");
+          refresh.onclick=()=>{find("article").textContent="Current lamp"};
+          const bar=find("nav");
+          mountAppShell({name:"Inventory",header:find("header"),footer:find("footer"),actions:[refresh],refresh,viewBar:bar,sourceUrl:"./"});
+          const tabs=mountNavigation(bar,{
+            items:["Inventory","Orders","Deliveries","History","Settings"].map(label=>({id:label,label,href:"#"+label})),
+            label:"Views",active:"Inventory",
+            onNavigate(id,event){event.preventDefault();tabs.setActive(id);find("h1").textContent=id}
+          });
+        </script>`,
+      });
+    });
+    await page.goto("/app/example");
+    const app = page.frameLocator("iframe");
+    const nav = app.getByRole("navigation");
+    const refresh = app.getByRole("button", { name: "Refresh", exact: true });
+    await expect(nav.getByRole("link")).toHaveCount(5);
+    for (const control of [...(await nav.getByRole("link").all()), refresh]) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+      const rect = await control.boundingBox();
+      expect(rect?.height).toBeGreaterThanOrEqual(44);
+      expect(rect?.width).toBeGreaterThanOrEqual(44);
+    }
+    await expect(app.getByRole("article")).toBeInViewport({ ratio: 1 });
+    expect(await nav.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(
+      true,
+    );
+    await page.screenshot({
+      path: testInfo.outputPath(`ingress-${theme}.png`),
+    });
+    const last = nav.getByRole("link", { name: "Settings" });
+    await last.focus();
+    await page.keyboard.press("Enter");
+    await expect(last).toHaveAttribute("aria-current", "page");
+    await expect(app.getByRole("heading")).toHaveText("Settings");
+    if (testInfo.project.name.includes("iphone-duo-")) {
+      const inner = testInfo.project.name.includes("-inner-");
+      await page.setViewportSize(
+        inner ? { width: 382, height: 580 } : { width: 951, height: 585 },
+      );
+      await expect(last).toBeFocused();
+      await expect(last).toBeInViewport({ ratio: 1 });
+      await expect(last).toHaveAttribute("aria-current", "page");
+    }
+    await refresh.click();
+    await expect(app.getByRole("article")).toHaveText("Current lamp");
+    await expect(
+      app
+        .getByRole("contentinfo")
+        .getByRole("link", { name: "Inventory home" }),
+    ).toBeVisible();
+  });
+
   test(`shell remains aligned and usable in ${theme}`, async ({
     page,
   }, testInfo) => {
