@@ -195,6 +195,14 @@ label {
   min-width: 0;
   font-size: 13px;
 }
+/* iOS can put native picker padding outside a percentage width. Stretch
+   the whole box inside the label's grid track instead. */
+:root label > input:is([type="date"], [type="datetime-local"]) {
+  width: auto;
+  min-inline-size: 0;
+  justify-self: stretch;
+  padding-block: 8px;
+}
 label:has(> input:is([type="checkbox"], [type="radio"])) {
   display: flex;
   align-items: center;
@@ -385,6 +393,110 @@ main {
   background: var(--soft);
   color: var(--ink);
   border-color: var(--control-border);
+}
+/* Home Assistant supplies the outer frame and page title. The bar stays
+   in the app's own signed-in view; no duplicated or cloned controls. */
+main:has(.kit-view-bar) {
+  padding-block-start: 0;
+}
+.app-header.kit-view-bar {
+  padding: 8px 0;
+  min-height: 0;
+  margin-block-end: 16px;
+  align-items: center;
+  gap: 6px 12px;
+}
+.kit-view-bar > .kit-view-controls {
+  min-width: 0;
+  flex: 1 1 144px;
+  margin: 0;
+}
+.kit-view-bar > .header-actions {
+  margin-inline-start: auto;
+  flex: 0 1 auto;
+}
+.kit-view-bar > .view-switch {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  background: none;
+  overflow: visible;
+  padding: 0;
+}
+.kit-view-bar > .view-switch > :is(a, button) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  max-width: 100%;
+  padding: 6px 10px;
+  line-height: 1.25;
+}
+.kit-refresh > svg {
+  display: none;
+}
+.app-footer > p > a {
+  min-width: var(--control-size);
+}
+@media (max-width: 1024px), (max-height: 500px) {
+  main:has(.kit-view-bar),
+  main:has(.kit-view-bar) ~ .app-footer {
+    --page-gutter: clamp(12px, 3vw, 24px);
+  }
+  .app-header.kit-view-bar {
+    padding-block: 5px;
+    gap: 4px 6px;
+    margin-block-end: 12px;
+  }
+  .kit-view-bar > .wordmark {
+    display: none;
+  }
+  .kit-view-bar > .view-switch {
+    gap: 2px;
+    font-size: 14px;
+  }
+  .kit-view-bar > .view-switch > :is(a, button) {
+    padding-inline: clamp(4px, 1.15vw, 12px);
+  }
+  .kit-view-bar .kit-refresh:has(svg) {
+    display: inline-grid;
+    place-content: center;
+    padding: 0;
+    font-size: 0;
+    width: var(--control-size);
+    height: var(--control-size);
+  }
+  .kit-refresh > svg {
+    display: block;
+  }
+  .kit-view-bar .header-actions button:not(.kit-refresh) {
+    padding-inline: 10px;
+  }
+  main:has(.kit-view-bar)
+    .kit-filter-toolbar:has(> details:not([open])):not(
+      :has(> button:not([hidden]))
+    )
+    > details {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+  }
+  main:has(.kit-view-bar) .kit-filter-toolbar > details > summary {
+    padding-block: 10px;
+    font-size: 14px;
+  }
+  body:has(.kit-view-bar) .dialog-panel :is(.dialog-heading, .dialog-footer) {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  body:has(.kit-view-bar) .dialog-panel .dialog-body {
+    padding-inline: 14px;
+  }
+}
+@media (max-height: 480px) {
+  .app-header.kit-view-bar {
+    padding-block: 3px;
+    margin-block-end: 8px;
+  }
 }
 .app-footer {
   display: flex;

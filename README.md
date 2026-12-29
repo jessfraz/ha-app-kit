@@ -44,6 +44,12 @@ plain click. The host can also fetch same-origin Home Assistant API resources
 through the signed-in frontend. Standalone apps can provide a fallback link.
 
 The shell returns its version and status nodes; it does not assign global IDs.
+For an embedded app, pass the existing navigation or page heading as `viewBar`.
+Its parent should be the signed-in view in `main`: the header moves there, so
+its actions follow that view's visibility. Set `refresh` to the existing text
+button in `actions` to use an icon with the same accessible name. The standalone
+page keeps its normal header.
+
 `setStatus(text, kind)` distinguishes healthy, stale, and failed observations.
 Notices use a persistent polite live region. Blocking errors belong in a
 separate app-owned alert. Icon URLs are relative or HTTP(S); app-owned inline

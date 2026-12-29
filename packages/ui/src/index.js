@@ -9,6 +9,8 @@
  * @property {string} [darkIcon]
  * @property {readonly (HTMLElement | SVGElement)[]} [brand]
  * @property {readonly HTMLElement[]} [actions]
+ * @property {HTMLElement | null} [viewBar] Existing navigation or page title to share a row with the actions inside Home Assistant.
+ * @property {HTMLElement | null} [refresh] Text button that can use a compact refresh icon in the view bar.
  * @property {string} [version]
  * @property {string} [status]
  */
@@ -43,6 +45,18 @@ export function mountAppShell(options) {
     );
   }
   // Validate all destinations before replacing app-owned DOM.
+  if (
+    options.viewBar &&
+    (options.viewBar.ownerDocument !== doc ||
+      options.viewBar.contains(header) ||
+      options.viewBar.contains(footer) ||
+      header.contains(options.viewBar) ||
+      footer.contains(options.viewBar))
+  ) {
+    throw new TypeError(
+      "The view bar needs a separate element in the shell document.",
+    );
+  }
   const homeUrl = safeUrl(options.homeUrl ?? "./", doc);
   const sourceUrl = safeUrl(options.sourceUrl, doc);
   const icon = options.icon ? safeUrl(options.icon, doc) : undefined;
@@ -79,7 +93,31 @@ export function mountAppShell(options) {
   const identity = doc.createElement("p");
   const version = doc.createElement("span");
   version.className = "app-version";
-  identity.append(doc.createTextNode(`${name} `), version);
+  const bar = options.viewBar;
+  const host = doc.defaultView;
+  if (
+    bar?.parentElement &&
+    host &&
+    host !== host.parent &&
+    /^\/api\/hassio_ingress\/[^/]+\//.test(host.location.pathname)
+  ) {
+    // HA already supplies the title. Keep the native controls, their listeners
+    // and their signed-in visibility together, including during a resize.
+    header.classList.add("kit-view-bar");
+    bar.classList.add("kit-view-controls");
+    bar.before(header);
+    header.insertBefore(bar, actions);
+    if (options.refresh && actions.contains(options.refresh)) {
+      compactRefresh(options.refresh);
+    }
+    const home = doc.createElement("a");
+    home.href = homeUrl;
+    home.textContent = name;
+    home.setAttribute("aria-label", `${name} home`);
+    identity.append(home, " ", version);
+  } else {
+    identity.append(doc.createTextNode(`${name} `), version);
+  }
   const status = doc.createElement("p");
   status.className = "service-status";
   status.setAttribute("role", "status");
@@ -105,6 +143,32 @@ export function mountAppShell(options) {
   setVersion(options.version ?? "");
   setStatus(options.status ?? "");
   return { header, footer, version, status, setVersion, setStatus };
+}
+
+/** @param {HTMLElement} button */
+function compactRefresh(button) {
+  const label = button.textContent?.trim();
+  if (!label || button.childElementCount) return;
+  const doc = button.ownerDocument;
+  const ns = "http://www.w3.org/2000/svg";
+  const icon = doc.createElementNS(ns, "svg");
+  const path = doc.createElementNS(ns, "path");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("width", "20");
+  icon.setAttribute("height", "20");
+  icon.setAttribute("aria-hidden", "true");
+  path.setAttribute("d", "M20 11a8 8 0 1 0-2 6 M20 5v6h-6");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  path.setAttribute("stroke-width", "2");
+  icon.append(path);
+  button.classList.add("kit-refresh");
+  button.prepend(icon);
+  if (!button.title) button.title = label;
+  if (!button.hasAttribute("aria-label"))
+    button.setAttribute("aria-label", label);
 }
 
 /**

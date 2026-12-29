@@ -1,3 +1,9 @@
+## 0.1.25
+
+- Let embedded apps put navigation and actions on the same row. Keep links
+  visible when the available width changes and give records more room on short
+  displays. Check both iPhone Duo screens in both orientations and themes.
+
 ## 0.1.24
 
 - Use warm surfaces, serif headings, and restrained teal actions across apps.

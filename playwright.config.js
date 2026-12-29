@@ -3,6 +3,19 @@ import { defineConfig, devices } from "@playwright/test";
 const layouts = [
   { name: "iphone-portrait", use: devices["iPhone 13"] },
   { name: "iphone-landscape", use: devices["iPhone 13 landscape"] },
+  // Available CSS pixels at the small end of each Duo orientation, before
+  // Home Assistant reserves its own header.
+  ...[
+    { pose: "outer-portrait", width: 382, height: 580 },
+    { pose: "outer-landscape", width: 594, height: 368 },
+    { pose: "inner-portrait", width: 669, height: 867 },
+    { pose: "inner-landscape", width: 951, height: 585 },
+  ].map(({ pose, ...viewport }) => {
+    return {
+      name: `iphone-duo-${pose}`,
+      use: { ...devices["iPhone 13"], viewport, screen: viewport },
+    };
+  }),
   { name: "ipad-portrait", use: devices["iPad Pro 11"] },
   { name: "ipad-landscape", use: devices["iPad Pro 11 landscape"] },
   {
