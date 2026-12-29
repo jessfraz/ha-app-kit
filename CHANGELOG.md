@@ -1,3 +1,8 @@
+## 0.1.26
+
+- Restore the Schemars 0.8 trait for installation reports. Apps using Dropshot
+  can embed backup status in their API responses again.
+
 ## 0.1.25
 
 - Let embedded apps put navigation and actions on the same row. Keep links

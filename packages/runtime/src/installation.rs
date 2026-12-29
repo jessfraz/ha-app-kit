@@ -41,6 +41,18 @@ mod tests {
     }
 
     #[test]
+    fn backup_report_uses_the_dropshot_definition_path() {
+        let schema = serde_json::to_value(schemars::schema_for!(BackupReport)).unwrap();
+        let reference = schema["properties"]["status"]["$ref"].as_str().unwrap();
+        assert_eq!(reference, "#/definitions/BackupStatus");
+        let status = schema
+            .pointer(reference.strip_prefix('#').unwrap())
+            .unwrap();
+        let values = status["enum"].as_array().unwrap();
+        assert!(values.contains(&serde_json::json!("app_only")));
+    }
+
+    #[test]
     fn backup_report_keeps_the_companion_wire_format() {
         for json in [
             r#"{"status":"complete","last_backup":1730000000}"#,
