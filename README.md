@@ -82,6 +82,25 @@ checkboxes, radio buttons, and status indicators retain their familiar shapes.
 Validate phone, tablet, and desktop layouts in both orientations, light and dark
 themes, and keyboard navigation.
 
+Let the content choose the layout. `kit-gallery` and `kit-preview` leave room
+for images and captions. Set the preview's aspect ratio per medium.
+`kit-reading` highlights a single verified value; `kit-group-heading` introduces
+a set of related records without another boxed panel.
+
+Call `createViewMenu(nav)` after mounting the navigation for a collection with
+many destinations. It uses the current link's text (or `data-title`) as its
+title. Pass `{ primary: 3, actions: [refresh] }` to keep three links in the bar
+and put the other links and actions behind More. Keep a visible heading for
+secondary pages. The menu moves real controls, so links, shortcuts and
+capability checks still belong to the app. For a short set of peer views use the
+plain underlined navigation instead.
+
+`setButtonIcon(button, name, label)` changes a text action to a named icon.
+`createSearchToggle(panel, field, label)` returns a disclosure button plus
+`setOpen` and `setActive`. Put the button in the toolbar; use `setActive` to
+flag applied criteria. Escape closes the panel and preserves the query. Keep
+search visible on pages where searching is the main task.
+
 Use `kit-lead` with `kit-lead-title` for a real record that merits attention in
 the current view. Use `kit-ledger` and `kit-ledger-row` to group comparable
 records with dividers and tabular numbers. Give a trailing amount

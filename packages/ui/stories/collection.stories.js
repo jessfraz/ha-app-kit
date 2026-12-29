@@ -1,5 +1,8 @@
 import {
   createFilterToolbar,
+  createViewMenu,
+  createSearchToggle,
+  mountNavigation,
   createMetricGroup,
   createSearchPicker,
   createStatusFilterGroup,
@@ -173,7 +176,7 @@ export const BillLedger = {
       <h1>Bills</h1>
       <section class="kit-lead" aria-labelledby="outstanding-bill">
         <p class="muted">Fieldwater Electric</p>
-        <h2 id="outstanding-bill" class="kit-lead-title">$84.20 due April 21</h2>
+        <h2 id="outstanding-bill" class="kit-reading">$84.20</h2><p>Due April 21</p>
         <details>
           <summary>Statement details</summary>
           <dl class="kit-detail-list">
@@ -183,7 +186,7 @@ export const BillLedger = {
         </details>
       </section>
       <section aria-label="Previous statements">
-        <h2>Previous statements</h2>
+        <h2 class="kit-group-heading">Previous statements</h2>
         <ul class="kit-ledger">
           <li class="kit-ledger-row">
             <span>March statement</span>
@@ -198,3 +201,59 @@ export const BillLedger = {
     return main;
   },
 };
+
+/** @param {number} primary */
+function collectionBar(primary) {
+  const page = document.createElement("main");
+  page.innerHTML = `<div class="app-header kit-view-bar">
+      <nav class="kit-view-controls"></nav><div class="header-actions"></div>
+    </div>
+    <section id="find" role="search"><label>Filter equipment<input type="search"></label></section>
+    <h1>Equipment</h1><p role="status"></p>`;
+  const nav = page.querySelector("nav");
+  const heading = page.querySelector("h1");
+  const status = page.querySelector("[role=status]");
+  const actions = page.querySelector(".header-actions");
+  const panel = page.querySelector("#find");
+  const field = page.querySelector("input");
+  if (
+    !heading ||
+    !nav ||
+    !status ||
+    !actions ||
+    !(panel instanceof HTMLElement) ||
+    !field
+  )
+    throw new Error("Invalid example.");
+  if (!primary) heading.className = "kit-visually-hidden";
+  const refresh = document.createElement("button");
+  refresh.textContent = "Refresh";
+  refresh.addEventListener("click", () => (status.textContent = "Up to date"));
+  const navigation = mountNavigation(nav, {
+    label: "Workshop views",
+    items: ["Equipment", "Tasks", "History", "Settings"].map((label) => ({
+      id: label,
+      label,
+      href: "#" + label,
+    })),
+    active: "Equipment",
+    onNavigate(id, event) {
+      event.preventDefault();
+      navigation.setActive(id);
+      heading.textContent = id;
+    },
+  });
+  createViewMenu(nav, { primary, actions: [refresh] });
+  const search = createSearchToggle(panel, field, "Search equipment");
+  actions.append(search.button);
+  field.addEventListener("input", () =>
+    search.setActive(Boolean(field.value.trim())),
+  );
+  return page;
+}
+
+/** @type {import('@storybook/html-vite').StoryObj} */
+export const TitleMenu = { render: () => collectionBar(0) };
+
+/** @type {import('@storybook/html-vite').StoryObj} */
+export const PrimaryViews = { render: () => collectionBar(2) };

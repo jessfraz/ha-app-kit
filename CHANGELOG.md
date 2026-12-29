@@ -1,3 +1,9 @@
+## 0.1.27
+
+- Use system type, quieter surfaces and a single compact bar in Home Assistant.
+  Add view and search disclosures, icon actions, media galleries and prominent
+  readings so each app can give its own content the most room.
+
 ## 0.1.26
 
 - Restore the Schemars 0.8 trait for installation reports. Apps using Dropshot

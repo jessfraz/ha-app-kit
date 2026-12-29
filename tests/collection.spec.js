@@ -280,3 +280,51 @@ test("each active filter remains readable and removable with the disclosure clos
   await expect(summary).toHaveText("Filters");
   await expect(summary).toBeFocused();
 });
+
+for (const [story, label, changed] of [
+  ["title-menu", "Equipment, change view", "History, change view"],
+  ["primary-views", "More views", "More views, History"],
+]) {
+  test(`${story} keeps real links, keyboard focus and search drafts`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(
+      `/iframe.html?id=components-collections--${story}&viewMode=story`,
+    );
+    const nav = page.getByRole("navigation");
+    const menu = nav.locator("summary");
+    await expect(menu).toHaveAccessibleName(label);
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    const history = nav.getByRole("link", { name: "History" });
+    await expect(history).toHaveAttribute("href", /#History$/);
+    await expect(history).toBeInViewport({ ratio: 1 });
+    await history.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading")).toHaveText("History");
+    await expect(history).toBeHidden();
+    await expect(menu).toBeFocused();
+    await expect(menu).toHaveAccessibleName(changed);
+    await page.keyboard.press("Space");
+    await history.focus();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
+    await expect(history).toBeHidden();
+    await menu.click();
+    await nav.getByRole("button", { name: "Refresh" }).click();
+    await expect(page.getByRole("status")).toHaveText("Up to date");
+    await expect(history).toBeHidden();
+    const search = page.getByRole("button", { name: /Search equipment/ });
+    await search.click();
+    const field = page.getByRole("searchbox");
+    await expect(field).toBeFocused();
+    await field.fill("Lamp");
+    await field.press("Escape");
+    await expect(search).toBeFocused();
+    await expect(search).toHaveAccessibleName(/filters active/);
+    await expect(search).toHaveAttribute("aria-expanded", "false");
+    await search.click();
+    await expect(field).toHaveValue("Lamp");
+  });
+}
