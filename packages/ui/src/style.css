@@ -195,6 +195,14 @@ label {
   min-width: 0;
   font-size: 13px;
 }
+/* iOS can put native picker padding outside a percentage width. Stretch
+   the whole box inside the label's grid track instead. */
+:root label > input:is([type="date"], [type="datetime-local"]) {
+  width: auto;
+  min-inline-size: 0;
+  justify-self: stretch;
+  padding-block: 8px;
+}
 label:has(> input:is([type="checkbox"], [type="radio"])) {
   display: flex;
   align-items: center;

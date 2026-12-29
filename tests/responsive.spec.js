@@ -35,7 +35,10 @@ for (const theme of themes) {
         <meta name="viewport" content="width=device-width,initial-scale=1">
         <link rel="stylesheet" href="style.css">
         <header><button>Refresh</button></header>
-        <main><nav></nav><h1>Inventory</h1><article class="kit-lead">Example lamp</article></main>
+        <main><nav></nav><h1>Inventory</h1><article class="kit-lead">Example lamp</article>
+        <style>input {width:100%} label {max-width:20rem;grid-template-columns:minmax(0,1fr)}</style>
+        <label>Day<input type="date" value="2026-01-01"></label>
+        <label>Time<input type="datetime-local" value="2026-01-01T08:00"></label></main>
         <footer></footer>
         <script type="module">
           import {mountAppShell,mountNavigation} from "./index.js";
@@ -67,6 +70,20 @@ for (const theme of themes) {
     expect(await nav.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(
       true,
     );
+    for (const field of await app.locator("label > input").all()) {
+      expect(
+        await field.evaluate((el) => {
+          const parent = el.parentElement?.getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          return (
+            parent &&
+            box.left >= parent.left &&
+            box.right <= parent.right &&
+            box.height >= 44
+          );
+        }),
+      ).toBe(true);
+    }
     await page.screenshot({
       path: testInfo.outputPath(`ingress-${theme}.png`),
     });
