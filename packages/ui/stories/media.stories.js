@@ -81,8 +81,7 @@ export const Gallery = {
     const heading = document.createElement("h1");
     heading.textContent = "Parcel gallery";
     const cards = document.createElement("section");
-    cards.style.cssText =
-      "display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),14rem));gap:var(--space-4);margin-top:var(--space-4)";
+    cards.className = "kit-gallery";
     const first = gallery.frame({ source: artwork, alt: "First parcel" });
     const second = gallery.frame({
       source: null,
@@ -92,9 +91,7 @@ export const Gallery = {
     const move = document.createElement("button");
     move.textContent = "Move first parcel to end";
     move.addEventListener("click", () => cards.append(first));
-    for (const frame of [first, second])
-      frame.style.cssText =
-        "aspect-ratio:1;display:grid;place-items:center;border:1px solid var(--line);border-radius:var(--control-radius);background:var(--paper);padding:var(--space-4)";
+    for (const frame of [first, second]) frame.classList.add("kit-preview");
     move.className = "quiet";
     cards.append(first, second);
     main.append(heading, move, cards);

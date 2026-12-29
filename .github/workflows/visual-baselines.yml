@@ -9,7 +9,17 @@ permissions:
 jobs:
   generate:
     name: Generate visual baselines
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux
+            artifact: visual-baselines
+          - runner: macos-15
+            platform: darwin
+            artifact: visual-baselines-darwin
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,7 +37,7 @@ jobs:
           --project=mobile-dark
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: visual-baselines
-          path: tests/**/*-snapshots/
+          name: ${{ matrix.artifact }}
+          path: tests/**/*-snapshots/*-${{ matrix.platform }}.png
           if-no-files-found: error
           retention-days: 7

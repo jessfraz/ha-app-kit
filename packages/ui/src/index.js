@@ -108,7 +108,13 @@ export function mountAppShell(options) {
     bar.before(header);
     header.insertBefore(bar, actions);
     if (options.refresh && actions.contains(options.refresh)) {
-      compactRefresh(options.refresh);
+      const button = options.refresh;
+      const label =
+        button.getAttribute("aria-label") || button.textContent?.trim();
+      if (label && !button.childElementCount) {
+        button.classList.add("kit-refresh");
+        setButtonIcon(button, "refresh", label);
+      }
     }
     const home = doc.createElement("a");
     home.href = homeUrl;
@@ -145,30 +151,181 @@ export function mountAppShell(options) {
   return { header, footer, version, status, setVersion, setStatus };
 }
 
-/** @param {HTMLElement} button */
-function compactRefresh(button) {
-  const label = button.textContent?.trim();
-  if (!label || button.childElementCount) return;
-  const doc = button.ownerDocument;
+const icons = {
+  refresh: "M20 11a8 8 0 1 0-2 6 M20 5v6h-6",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
+  add: "M12 4v16M4 12h16",
+  grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  rows: "M4 5h3v3H4zM4 11h3v3H4zM4 17h3v3H4zM11 6.5h9M11 12.5h9M11 18.5h9",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  down: "M6 9l6 6 6-6",
+};
+
+/** @param {Document} doc @param {keyof typeof icons} name */
+function glyph(doc, name) {
   const ns = "http://www.w3.org/2000/svg";
-  const icon = doc.createElementNS(ns, "svg");
+  const svg = doc.createElementNS(ns, "svg");
   const path = doc.createElementNS(ns, "path");
-  icon.setAttribute("viewBox", "0 0 24 24");
-  icon.setAttribute("width", "20");
-  icon.setAttribute("height", "20");
-  icon.setAttribute("aria-hidden", "true");
-  path.setAttribute("d", "M20 11a8 8 0 1 0-2 6 M20 5v6h-6");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "21");
+  svg.setAttribute("height", "21");
+  svg.setAttribute("aria-hidden", "true");
+  path.setAttribute("d", icons[name]);
   path.setAttribute("fill", "none");
   path.setAttribute("stroke", "currentColor");
   path.setAttribute("stroke-linecap", "round");
   path.setAttribute("stroke-linejoin", "round");
-  path.setAttribute("stroke-width", "2");
-  icon.append(path);
-  button.classList.add("kit-refresh");
-  button.prepend(icon);
-  if (!button.title) button.title = label;
-  if (!button.hasAttribute("aria-label"))
-    button.setAttribute("aria-label", label);
+  path.setAttribute("stroke-width", name === "more" ? "3.5" : "1.9");
+  svg.append(path);
+  return svg;
+}
+
+/**
+ * Keep the app's button, listeners and focus when changing its presentation.
+ * @param {HTMLElement} button
+ * @param {keyof typeof icons} name
+ * @param {string} label
+ */
+export function setButtonIcon(button, name, label) {
+  if (!label.trim() || !Object.hasOwn(icons, name))
+    throw new TypeError("An action requires a known icon and a label.");
+  button.classList.add("kit-icon-button");
+  button.replaceChildren(glyph(button.ownerDocument, name));
+  button.setAttribute("aria-label", label);
+  button.title = label;
+}
+
+/**
+ * Group secondary destinations without cloning links, hiding capability checks
+ * or taking over routing. With no primary links, the current view is the title.
+ * @param {HTMLElement} nav
+ * @param {{primary?: number, actions?: HTMLElement[]}} [options]
+ */
+export function createViewMenu(nav, { primary = 0, actions = [] } = {}) {
+  const doc = nav.ownerDocument;
+  const links = [...nav.querySelectorAll(":scope > a")];
+  const menu = doc.createElement("details");
+  const trigger = doc.createElement("summary");
+  const panel = doc.createElement("div");
+  const title = doc.createElement("span");
+  menu.className = primary ? "kit-more" : "kit-view-title";
+  panel.className = "kit-destinations";
+  trigger.append(title, glyph(doc, primary ? "more" : "down"));
+  nav.classList.add("kit-view-menu");
+  panel.append(...links.slice(primary), ...actions);
+  menu.append(trigger, panel);
+  nav.append(menu);
+
+  function update() {
+    const current = links.find(
+      (link) =>
+        link.getAttribute("aria-current") === "page" &&
+        !link.hasAttribute("hidden"),
+    );
+    const label =
+      current?.getAttribute("data-title") ||
+      current?.textContent?.trim() ||
+      "Views";
+    if (primary) {
+      const selected = current && panel.contains(current);
+      trigger.setAttribute(
+        "aria-label",
+        selected ? "More views, " + label : "More views",
+      );
+      trigger.classList.toggle("kit-selected", Boolean(selected));
+    } else {
+      title.textContent = label;
+      trigger.setAttribute("aria-label", label + ", change view");
+    }
+  }
+  const observer = new MutationObserver(update);
+  for (const link of links)
+    observer.observe(link, {
+      attributeFilter: ["hidden", "aria-current", "data-title"],
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  update();
+
+  function close() {
+    if (!menu.open) return;
+    if (panel.contains(doc.activeElement))
+      trigger.focus({ preventScroll: true });
+    menu.open = false;
+  }
+  menu.addEventListener("keydown", (event) => {
+    if (menu.open && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }
+  });
+  panel.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("a, button"))
+      close();
+  });
+  // Listen outside only while expanded. Preserve native tab order and focus
+  // when moving from a view to the first control after the menu.
+  let outside = new AbortController();
+  menu.addEventListener("toggle", () => {
+    outside.abort();
+    if (!menu.open) return;
+    outside = new AbortController();
+    for (const type of ["pointerdown", "focusin"])
+      doc.addEventListener(
+        type,
+        (event) => {
+          if (!event.composedPath().includes(menu)) close();
+        },
+        { capture: true, signal: outside.signal },
+      );
+  });
+  return { close, trigger };
+}
+
+/**
+ * Disclosure for an app-owned search form. Closing never discards a draft,
+ * runs a query or resets filters. Apps mark applied criteria with setActive.
+ * @param {HTMLElement} panel
+ * @param {HTMLInputElement} field
+ * @param {string} label
+ */
+export function createSearchToggle(panel, field, label) {
+  const button = panel.ownerDocument.createElement("button");
+  button.type = "button";
+  setButtonIcon(button, "search", label);
+  if (panel.id) button.setAttribute("aria-controls", panel.id);
+  /** @param {boolean} open */
+  function setOpen(open) {
+    const restoreFocus = panel.contains(panel.ownerDocument.activeElement);
+    panel.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    if (open) field.focus();
+    else if (restoreFocus) button.focus();
+  }
+  button.addEventListener("click", () => setOpen(Boolean(panel.hidden)));
+  panel.addEventListener("keydown", (event) => {
+    if (
+      !event.defaultPrevented &&
+      event.key === "Escape" &&
+      !event.isComposing
+    ) {
+      event.preventDefault();
+      setOpen(false);
+    }
+  });
+  setOpen(false);
+
+  /** @param {boolean} active */
+  function setActive(active) {
+    button.classList.toggle("kit-filtered", active);
+    button.setAttribute(
+      "aria-label",
+      active ? label + ", filters active" : label,
+    );
+  }
+  return { button, setOpen, setActive };
 }
 
 /**
