@@ -5,6 +5,32 @@ import AxeBuilder from "@axe-core/playwright";
 /** @type {Array<"light" | "dark">} */
 const themes = ["light", "dark"];
 
+test("a folded filter stays inside the visible scrollport", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 951, height: 585 });
+  await page.goto(
+    "/iframe.html?id=components-collections--equipment&viewMode=story",
+  );
+  // Earlier fields now wrap above the active editor in the short cover view.
+  await page.addStyleTag({
+    content:
+      "@media (max-width: 600px) { .kit-filter-fields { padding-top: 330px; } }",
+  });
+  const location = page.getByLabel("Location");
+  await expect(location).toBeVisible();
+  await location.selectOption("Workshop");
+  await location.focus();
+  await page.setViewportSize({ width: 594, height: 328 });
+  await expect(page.locator(".kit-filter-toolbar details")).not.toHaveAttribute(
+    "data-kit-wide",
+    "",
+  );
+  await expect(location).toBeInViewport({ ratio: 1 });
+  await expect(location).toBeFocused();
+  await expect(location).toHaveValue("Workshop");
+});
+
 for (const theme of themes) {
   test(`list and detail keep the active pane, draft and cursor in ${theme}`, async ({
     page,

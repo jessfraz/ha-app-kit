@@ -1502,8 +1502,16 @@ class PanelObserver extends HTMLElement {
     // A layout change can resize the panel vertically. Write on the next
     // frame so that it cannot cause a loop during the same delivery.
     this.#frame = requestAnimationFrame(() => {
+      const changing = this.#wide !== undefined;
       this.#wide = wide;
       this.onLayout?.(wide);
+      // A control can retain focus but move below the fold as rows stack.
+      // Don't scroll on mount or when focus belongs to another panel.
+      if (changing) {
+        this.parentElement
+          ?.querySelector(":focus")
+          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
     });
   });
 
