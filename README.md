@@ -10,7 +10,7 @@ in their owning apps.
 ```sh
 nix develop
 pnpm install --frozen-lockfile
-pnpm exec playwright install chromium
+pnpm exec playwright install chromium webkit
 pnpm storybook
 ```
 
@@ -86,6 +86,33 @@ Let the content choose the layout. `kit-gallery` and `kit-preview` leave room
 for images and captions. Set the preview's aspect ratio per medium.
 `kit-reading` highlights a single verified value; `kit-group-heading` introduces
 a set of related records without another boxed panel.
+
+### Adaptive panels
+
+Size the layout to the space inside the app, not the device name, hinge angle,
+or outer window. The Kit switches near 36em of panel width, with 12px on each
+side to keep scrollbars from triggering repeated layout changes. A Duo cover, an
+expanded screen, a narrow ingress iframe and larger text share one rule. Both
+panes stay mounted; resizing never selects a record or changes the route.
+
+- For a reading with a breakdown, put a `.kit-lead` and a sibling
+  `<details class="kit-disclosure">` inside `.kit-overview`. Include a
+  `<summary>` and call `adaptDisclosure(details)` once. Compact starts with the
+  markup's open state; wide starts expanded beside the reading. Users can
+  override each layout independently. `createFilterToolbar` already adapts its
+  disclosure, with no new call required.
+- For a list and a selected record, put two labelled sections, list first, in
+  their own parent. Start with the detail hidden. Mount
+  `const panes = createSplitView(list, detail)` once. After rendering a record,
+  call `panes.showDetail(rowButton)`; on Back call `panes.showList()` to restore
+  focus. A narrow layout keeps the focused pane, or the selected detail when
+  neither pane has focus. A wide layout shows both when a record is selected.
+  Keep navigation, unsaved edits and side effects in the app.
+
+See **Overview → Electricity**, **Overview → Equipment** and **Collections →
+Bill Ledger** in Storybook. Use a native modal dialog for blocking tasks.
+
+### Navigation and collections
 
 Call `createViewMenu(nav)` after mounting the navigation for a collection with
 many destinations. It uses the current link's text (or `data-title`) as its

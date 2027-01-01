@@ -1477,6 +1477,140 @@ function createActiveFilters(details, summary, onRemove) {
   };
 }
 
+/** Keep the observation scoped to the mounted panel, even in a hidden tab. */
+class PanelObserver extends HTMLElement {
+  /** @type {((wide: boolean) => void) | undefined} */
+  onLayout;
+  /** @type {boolean | undefined} */
+  #wide;
+  #frame = 0;
+  #unit = this.ownerDocument.createElement("span");
+  #width = 0;
+  #em = 0;
+  #resize = new ResizeObserver((entries) => {
+    cancelAnimationFrame(this.#frame);
+    for (const entry of entries) {
+      if (entry.target === this.#unit) this.#em = entry.contentRect.width;
+      else this.#width = entry.contentRect.width;
+    }
+    if (!this.#width || !this.#em) return;
+    // Two readable columns, including the gap. Leave room for a vertical
+    // scrollbar appearing or disappearing as the disclosure opens.
+    const margin = this.#wide === undefined ? 0 : this.#wide ? -12 : 12;
+    const wide = this.#width >= 36 * this.#em + margin;
+    if (wide === this.#wide) return;
+    // A layout change can resize the panel vertically. Write on the next
+    // frame so that it cannot cause a loop during the same delivery.
+    this.#frame = requestAnimationFrame(() => {
+      this.#wide = wide;
+      this.onLayout?.(wide);
+    });
+  });
+
+  connectedCallback() {
+    const owner = this.parentElement;
+    // A disclosure may itself occupy just one column in the wide layout.
+    const panel =
+      owner instanceof HTMLDetailsElement ? owner.parentElement : owner;
+    if (!panel) return;
+    // A fixed-size pane won't resize when the user increases text size.
+    // Measure one em outside the disclosure, even when it is closed.
+    this.#unit.className = "kit-panel-unit";
+    panel.append(this.#unit);
+    this.#resize.observe(this.#unit);
+    this.#resize.observe(panel);
+  }
+
+  disconnectedCallback() {
+    this.#resize.disconnect();
+    this.#unit.remove();
+    cancelAnimationFrame(this.#frame);
+  }
+}
+
+if (!customElements.get("ha-kit-panel-observer")) {
+  customElements.define("ha-kit-panel-observer", PanelObserver);
+}
+
+/** @param {HTMLElement} owner @param {(wide: boolean) => void} onLayout */
+function observePanel(owner, onLayout) {
+  const observer = owner.ownerDocument.createElement("ha-kit-panel-observer");
+  owner.append(Object.assign(observer, { hidden: true, onLayout }));
+}
+
+/**
+ * Remember each layout's disclosure choice without hiding a focused control.
+ * @param {HTMLDetailsElement} details
+ */
+export function adaptDisclosure(details) {
+  if (details.querySelector(":scope > ha-kit-panel-observer")) return;
+  const open = { compact: details.open, wide: true };
+  /** @type {"compact" | "wide"} */
+  let layout = "compact";
+  let openedForFocus = false;
+  details.addEventListener("toggle", () => {
+    if (!details.open) openedForFocus = false;
+  });
+  observePanel(details, (wide) => {
+    if (!openedForFocus) open[layout] = details.open;
+    layout = wide ? "wide" : "compact";
+    details.toggleAttribute("data-kit-wide", wide);
+    const editing =
+      details.matches(":focus-within") &&
+      !details.querySelector(":scope > summary:focus-within");
+    openedForFocus = editing && !open[layout];
+    details.open = open[layout] || openedForFocus;
+  });
+}
+
+/**
+ * Use the same list and detail for a compact push and a side-by-side view.
+ * The app owns the route, record selection, draft and close action.
+ * @param {HTMLElement} list
+ * @param {HTMLElement} detail
+ */
+export function createSplitView(list, detail) {
+  const panel = list.parentElement;
+  if (!panel || detail === list || detail.parentElement !== panel)
+    throw new TypeError("List and detail must be siblings.");
+  panel.classList.add("kit-split-view");
+  if (!list.hasAttribute("tabindex")) list.tabIndex = -1;
+  if (!detail.hasAttribute("tabindex")) detail.tabIndex = -1;
+  let wide = false;
+  let selected = false;
+  /** @type {HTMLElement | undefined} */
+  let opener;
+
+  const render = (keepList = false) => {
+    panel.toggleAttribute("data-kit-split", wide && selected);
+    list.hidden = selected && !wide && !keepList;
+    detail.hidden = !selected || (!wide && keepList);
+  };
+
+  render();
+  observePanel(panel, (expanded) => {
+    wide = expanded;
+    render(list.matches(":focus-within"));
+  });
+
+  return {
+    /** @param {HTMLElement} [trigger] */
+    showDetail(trigger) {
+      opener = trigger;
+      selected = true;
+      render();
+      detail.focus();
+    },
+    showList() {
+      selected = false;
+      render();
+      if (opener && list.contains(opener)) opener.focus();
+      if (!list.matches(":focus-within")) list.focus();
+      opener = undefined;
+    },
+  };
+}
+
 /** @param {HTMLDetailsElement} details
  * @param {{clear:HTMLButtonElement,onClear:()=>void,onRemove?:(id:string)=>void}} options */
 export function createFilterToolbar(details, { clear, onClear, onRemove }) {
@@ -1486,9 +1620,7 @@ export function createFilterToolbar(details, { clear, onClear, onRemove }) {
   const label = summary.textContent.trim() || "Filters";
   const updateChips =
     onRemove && createActiveFilters(details, summary, onRemove);
-  details.open =
-    details.ownerDocument.defaultView?.matchMedia("(min-width: 601px)")
-      .matches ?? false;
+  adaptDisclosure(details);
   clear.addEventListener("click", onClear);
   /** @param {number|readonly ActiveFilter[]} active */
   function update(active) {

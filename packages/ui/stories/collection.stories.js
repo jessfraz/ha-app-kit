@@ -1,4 +1,5 @@
 import {
+  adaptDisclosure,
   createFilterToolbar,
   createViewMenu,
   createSearchToggle,
@@ -174,10 +175,13 @@ export const BillLedger = {
     const main = document.createElement("main");
     main.innerHTML = `
       <h1>Bills</h1>
-      <section class="kit-lead" aria-labelledby="outstanding-bill">
-        <p class="muted">Fieldwater Electric</p>
-        <h2 id="outstanding-bill" class="kit-reading">$84.20</h2><p>Due April 21</p>
-        <details>
+      <section class="kit-overview" aria-labelledby="outstanding-bill">
+        <div class="kit-lead">
+          <p class="eyebrow">Fieldwater Electric</p>
+          <h2 id="outstanding-bill" class="kit-reading">$84.20</h2>
+          <p>Due April 21</p>
+        </div>
+        <details class="kit-disclosure">
           <summary>Statement details</summary>
           <dl class="kit-detail-list">
             <dt>Electricity service</dt><dd>$66.00</dd>
@@ -198,6 +202,8 @@ export const BillLedger = {
           </li>
         </ul>
       </section>`;
+    const details = main.querySelector("details");
+    if (details) adaptDisclosure(details);
     return main;
   },
 };
