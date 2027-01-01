@@ -1486,6 +1486,7 @@ class PanelObserver extends HTMLElement {
   #frame = 0;
   #unit = this.ownerDocument.createElement("span");
   #width = 0;
+  #appliedWidth = 0;
   #em = 0;
   #resize = new ResizeObserver((entries) => {
     cancelAnimationFrame(this.#frame);
@@ -1498,13 +1499,18 @@ class PanelObserver extends HTMLElement {
     // scrollbar appearing or disappearing as the disclosure opens.
     const margin = this.#wide === undefined ? 0 : this.#wide ? -12 : 12;
     const wide = this.#width >= 36 * this.#em + margin;
-    if (wide === this.#wide) return;
+    if (wide === this.#wide && this.#width === this.#appliedWidth) return;
     // A layout change can resize the panel vertically. Write on the next
     // frame so that it cannot cause a loop during the same delivery.
     this.#frame = requestAnimationFrame(() => {
       const changing = this.#wide !== undefined;
-      this.#wide = wide;
-      this.onLayout?.(wide);
+      this.#appliedWidth = this.#width;
+      // Rotation can move the editor even without a layout change. Only
+      // switch modes when necessary so each pane keeps its own open state.
+      if (wide !== this.#wide) {
+        this.#wide = wide;
+        this.onLayout?.(wide);
+      }
       // A control can retain focus but move below the fold as rows stack.
       // Don't scroll on mount or when focus belongs to another panel.
       if (changing) {

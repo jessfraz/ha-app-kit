@@ -1298,6 +1298,9 @@ button.kit-status-filter[aria-pressed="true"] {
 .kit-row-status {
   grid-area: status;
 }
+:where(.kit-filter-toolbar, .kit-overview, .kit-split-view) :focus {
+  scroll-margin-block: var(--space-1);
+}
 .kit-panel-unit {
   position: absolute;
   visibility: hidden;

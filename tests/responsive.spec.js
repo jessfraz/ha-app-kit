@@ -15,7 +15,7 @@ test("a folded filter stays inside the visible scrollport", async ({
   // Earlier fields now wrap above the active editor in the short cover view.
   await page.addStyleTag({
     content:
-      "@media (max-width: 600px) { .kit-filter-fields { padding-top: 330px; } }",
+      "@media (max-height: 360px) { .kit-filter-fields { padding-top: 330px; } }",
   });
   const location = page.getByLabel("Location");
   await expect(location).toBeVisible();
@@ -26,6 +26,14 @@ test("a folded filter stays inside the visible scrollport", async ({
     "data-kit-wide",
     "",
   );
+  await expect(location).toBeInViewport({ ratio: 1 });
+  await expect(location).toBeFocused();
+  await expect(location).toHaveValue("Workshop");
+  // Both cover orientations are compact. Reflow still moves the editor.
+  await page.setViewportSize({ width: 382, height: 580 });
+  await expect(location).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.setViewportSize({ width: 594, height: 328 });
   await expect(location).toBeInViewport({ ratio: 1 });
   await expect(location).toBeFocused();
   await expect(location).toHaveValue("Workshop");
