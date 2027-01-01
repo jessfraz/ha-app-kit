@@ -1,3 +1,8 @@
+## 0.1.28
+
+- Adapt filters, summaries and list details to the width of their panel. Keep
+  the same controls, edits and selection when folding or resizing.
+
 ## 0.1.27
 
 - Use system type, quieter surfaces and a single compact bar in Home Assistant.

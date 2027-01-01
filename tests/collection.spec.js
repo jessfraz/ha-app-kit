@@ -1,5 +1,170 @@
 import { expect, test } from "@playwright/test";
 
+test("filters follow the space in their panel without losing edits or focus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 951, height: 585 });
+  await page.goto(
+    "/iframe.html?id=components-collections--equipment&viewMode=story",
+  );
+  const panel = page.locator(".kit-filter-toolbar");
+  /** @param {number} width */
+  async function fit(width) {
+    await panel.evaluate((el, width) => {
+      el.style.width = width + "px";
+      return new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+    }, width);
+  }
+  const field = page.getByLabel("Location");
+  const summary = panel.locator("summary");
+  await expect(field).toBeVisible();
+  await fit(340);
+  await expect(field).toBeHidden();
+  await fit(680);
+  await expect(field).toBeVisible();
+  await field.focus();
+  await field.selectOption("Workshop");
+  await fit(340);
+  await expect(field).toBeFocused();
+  await expect(field).toBeVisible();
+  // Opening to protect an editor isn't a manual preference for this layout.
+  await summary.focus();
+  await fit(680);
+  await fit(340);
+  await expect(field).toBeHidden();
+  await summary.press("Enter");
+  await expect(field).toBeVisible();
+  await summary.press("Enter");
+  await expect(field).toBeHidden();
+  await fit(680);
+  await expect(field).toHaveValue("Workshop");
+  await expect(field).toBeVisible();
+  await expect(summary).toHaveText("Filters (1)");
+});
+
+test("a scrollbar appearing at the panel breakpoint does not toggle filters repeatedly", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-collections--equipment&viewMode=story",
+  );
+  const panel = page.locator(".kit-filter-toolbar");
+  await panel.evaluate((el) => (el.style.width = "340px"));
+  await expect(page.getByLabel("Location")).toBeHidden();
+  // Emulate a 24px non-overlay scrollbar appearing as the fields open.
+  await page.addStyleTag({
+    content: `.kit-filter-toolbar { width: 588px; }
+      .kit-filter-toolbar:has(details[open]) { width: 564px; }`,
+  });
+  const toggles = await panel.evaluate(async (el) => {
+    const details = el.querySelector("details");
+    if (!details) throw new Error("Missing filters");
+    let count = 0;
+    details.addEventListener("toggle", () => count++);
+    el.style.removeProperty("width");
+    for (let i = 0; i < 12; i++)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    return count;
+  });
+  expect(toggles).toBeLessThanOrEqual(1);
+  await expect(page.getByLabel("Location")).toBeVisible();
+  await panel.evaluate((el) => (el.style.width = "562px"));
+  await expect(page.getByLabel("Location")).toBeHidden();
+});
+
+test("larger type collapses fixed-size panels without a window resize", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 951, height: 585 });
+  await page.goto(
+    "/iframe.html?id=components-overview--equipment&viewMode=story&globals=a11y.manual:!true",
+  );
+  await page.addStyleTag({
+    content: ".kit-split-view { width: 600px; height: 400px; overflow: auto; }",
+  });
+  const row = page.getByRole("button", { name: "Desk lamp" });
+  await row.click();
+  await expect(row).toBeVisible();
+  const note = page.getByLabel("Service note");
+  await note.focus();
+  await page.addStyleTag({ content: ":root { font-size: 125%; }" });
+  await expect(row).toBeHidden();
+  await expect(note).toBeFocused();
+});
+
+test("a hidden panel adapts on reveal and makes room for larger text", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 951, height: 585 });
+  await page.goto(
+    "/iframe.html?id=components-overview--equipment&viewMode=story&globals=a11y.manual:!true",
+  );
+  const row = page.getByRole("button", { name: "Desk lamp" });
+  await row.click();
+  const note = page.getByLabel("Service note");
+  await expect(row).toBeVisible();
+  await note.fill("Testing the switch");
+  const panel = page.locator(".kit-split-view");
+  await panel.evaluate((el) => el.setAttribute("hidden", ""));
+  await expect(note).toBeHidden();
+  const bigger = await page.addStyleTag({
+    content: ":root { font-size: 200%; }",
+  });
+  await panel.evaluate((el) => el.removeAttribute("hidden"));
+  await expect(note).toBeVisible();
+  await expect(row).toBeHidden();
+  await expect(note).toHaveValue("Testing the switch");
+  await note.focus();
+  await bigger.evaluate((style) => style.parentNode?.removeChild(style));
+  await expect(row).toBeVisible();
+  await expect(note).toBeFocused();
+  await page.getByRole("searchbox").fill("Missing");
+  await expect(page.getByText("No equipment found.")).toBeVisible();
+  await expect(panel.getByRole("listitem")).toHaveCount(0);
+  await page.getByRole("button", { name: "Back to equipment" }).click();
+  await expect(
+    page.getByRole("region", { name: "Equipment list" }),
+  ).toBeFocused();
+});
+
+test("the statement disclosure remembers separate compact and expanded choices", async ({
+  page,
+}) => {
+  const fold = () => page.setViewportSize({ width: 382, height: 580 });
+  const unfold = () => page.setViewportSize({ width: 669, height: 867 });
+  await fold();
+  await page.goto(
+    "/iframe.html?id=components-collections--bill-ledger&viewMode=story",
+  );
+  const summary = page.getByText("Statement details", { exact: true });
+  const total = page.getByText("$66.00");
+  await expect(total).toBeHidden();
+  await unfold();
+  await expect(total).toBeVisible();
+  await fold();
+  await expect(total).toBeHidden();
+  await summary.press("Space");
+  await expect(total).toBeVisible();
+  await unfold();
+  await expect(summary).toBeFocused();
+  await expect
+    .poll(async () => {
+      const amount = await page.getByText("$84.20").boundingBox();
+      const detail = await summary.boundingBox();
+      return amount && detail && amount.x + amount.width <= detail.x;
+    })
+    .toBe(true);
+  await summary.press("Enter");
+  await expect(total).toBeHidden();
+  await fold();
+  await expect(total).toBeVisible();
+  await unfold();
+  await expect(total).toBeHidden();
+  await expect(summary).toBeFocused();
+});
+
 test("counted filters keep selection, and clearing secondary filters returns focus", async ({
   page,
 }) => {

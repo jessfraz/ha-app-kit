@@ -6,6 +6,138 @@ import AxeBuilder from "@axe-core/playwright";
 const themes = ["light", "dark"];
 
 for (const theme of themes) {
+  test(`list and detail keep the active pane, draft and cursor in ${theme}`, async ({
+    page,
+  }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto(
+      "/iframe.html?id=components-overview--equipment&viewMode=story&globals=a11y.manual:!true",
+    );
+    const search = page.getByRole("searchbox", { name: "Search equipment" });
+    const item = page.getByRole("button", { name: "Label printer" });
+    const detail = page.getByRole("region", { name: "Label printer" });
+    const note = page.getByLabel("Service note");
+    const back = page.getByRole("button", { name: "Back to equipment" });
+    const compact = () => page.setViewportSize({ width: 382, height: 580 });
+    const expand = () => page.setViewportSize({ width: 669, height: 867 });
+    await search.fill("label");
+    await expect(page.getByRole("listitem")).toHaveCount(1);
+    await item.press("Enter");
+    await expect(detail).toBeFocused();
+    await expect(note).toHaveValue("Order paper.");
+    await note.fill("Check paper");
+    await note.press("ArrowLeft");
+    await expand();
+    await expect(search).toBeVisible();
+    await expect(note).toBeFocused();
+    await expect(item).toHaveAttribute("aria-current", "true");
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    const listBox = await search.boundingBox();
+    const noteBox = await note.boundingBox();
+    if (!listBox || !noteBox) throw new Error("Missing panes");
+    expect(listBox.x + listBox.width).toBeLessThan(noteBox.x);
+    await page.screenshot({ path: testInfo.outputPath(`split-${theme}.png`) });
+    await compact();
+    await expect(search).toBeHidden();
+    await expect(note).toBeFocused();
+    await page.keyboard.type("!");
+    await expect(note).toHaveValue("Check pape!r");
+    await expand();
+    await expect(search).toHaveValue("label");
+    await search.focus();
+    await compact();
+    await expect(detail).toBeHidden();
+    await expect(search).toBeFocused();
+    await expand();
+    await expect(note).toHaveValue("Check pape!r");
+    await expect(search).toBeFocused();
+    await back.press("Enter");
+    await expect(item).toBeFocused();
+    await expect(detail).toBeHidden();
+    await compact();
+    await item.press("Enter");
+    await expect(item).toBeHidden();
+    await expect(detail).toBeFocused();
+    await expect(note).toHaveValue("Check pape!r");
+    await back.press("Enter");
+    await expect(item).toBeFocused();
+  });
+
+  test(`the overview follows its container and keeps the selected week in ${theme}`, async ({
+    page,
+  }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    /** @type {string[]} */
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(
+      "/iframe.html?id=components-overview--electricity&viewMode=story&globals=a11y.manual:!true",
+    );
+    const reading = page.getByRole("heading", { name: "97 kWh" });
+    const details = page.getByText("Daily usage", { exact: true });
+    const week = page.getByRole("combobox", { name: "Week", exact: true });
+    await expect(reading).toBeInViewport();
+    await expect(details).toBeInViewport();
+    const overview = page.getByRole("region", { name: "Weekly usage" });
+    const width = await overview.evaluate((el) => el.clientWidth);
+    if (width >= 576) {
+      await expect(week).toBeVisible();
+      const title = await reading.boundingBox();
+      const chart = await details.boundingBox();
+      if (!title || !chart) throw new Error("Missing overview");
+      expect(title.x + title.width).toBeLessThan(chart.x);
+    } else {
+      await expect(week).toBeHidden();
+      await details.press("Enter");
+    }
+    await week.selectOption("April 6 to 12");
+    const updated = page.getByRole("heading", { name: "108 kWh" });
+    await expect(updated).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await week.focus();
+    await page.setViewportSize({ width: 385, height: 571 });
+    await expect
+      .poll(async () => {
+        const title = await updated.boundingBox();
+        const chart = await details.boundingBox();
+        return title && chart && title.y + title.height <= chart.y;
+      })
+      .toBe(true);
+    await expect(week).toBeFocused();
+    await page.setViewportSize({ width: 951, height: 585 });
+    await expect
+      .poll(async () => {
+        const title = await updated.boundingBox();
+        const chart = await details.boundingBox();
+        return title && chart && title.x + title.width <= chart.x;
+      })
+      .toBe(true);
+    await expect(week).toHaveValue("April 6 to 12");
+    await expect(updated).toBeVisible();
+    await expect(week).toBeFocused();
+    await page.screenshot({
+      path: testInfo.outputPath(`overview-${theme}.png`),
+    });
+    await page.setViewportSize({ width: 594, height: 368 });
+    await expect(week).toBeInViewport();
+    await expect(week).toBeFocused();
+    await page.setViewportSize({ width: 382, height: 580 });
+    await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+    const baselines = await page
+      .locator(".story-usage li span")
+      .evaluateAll((bars) =>
+        bars.map((bar) => bar.getBoundingClientRect().bottom),
+      );
+    expect(baselines).toHaveLength(7);
+    expect(new Set(baselines).size).toBe(1);
+    expect(errors).toEqual([]);
+  });
+
   test(`ingress keeps navigation and the first record on screen in ${theme}`, async ({
     page,
   }, testInfo) => {
