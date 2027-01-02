@@ -7,16 +7,16 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-  "aiohasupervisor==0.11.0",
+  "aiohasupervisor==0.12.0",
   "gazetteer-matcher==1.2.0",
   "SQLAlchemy==2.0.54",
   "fnv-hash-fast==2.0.3",
   "psutil-home-assistant==0.0.1",
   "hassil==3.13.1",
-  "home-assistant-intents==2026.12.1",
+  "home-assistant-intents==2026.12.28",
   "pytest-homeassistant==2026.11.3",
-  "ruff==0.17.7",
-  "ty==1.4.0",
+  "ruff==0.17.8",
+  "ty==1.5.0",
 ]
 
 [tool.uv]
